@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
@@ -141,7 +142,48 @@ def _is_kde() -> bool:
 # =============================================================================
 
 OPENER_TIMEOUT_SECONDS = 3
-"""Timeout in seconds for folder openers to avoid D-Bus/portal hangs."""
+"""Timeout in seconds for folder dispatchers to avoid D-Bus/portal hangs."""
+
+DIRECT_LAUNCH_GRACE_SECONDS = 0.5
+"""Startup check window in seconds before detaching foreground openers."""
+
+_DIRECT_POLL_INTERVAL = 0.05
+
+_DISPATCHER_OPENERS = frozenset(
+    {
+        "xdg-open",
+        "gio",
+        "exo-open",
+        "kde-open6",
+        "kde-open5",
+        "kde-open",
+        "kioclient6",
+        "kioclient5",
+    }
+)
+
+_SANITIZED_ENV_VARS = (
+    "LD_LIBRARY_PATH",
+    "QT_PLUGIN_PATH",
+    "QT_QPA_PLATFORM_PLUGIN_PATH",
+    "QT_QPA_PLATFORM",
+    "QT_STYLE_OVERRIDE",
+    "QML_IMPORT_PATH",
+    "QML2_IMPORT_PATH",
+    "GIO_MODULE_DIR",
+    "NO_AT_BRIDGE",
+)
+
+_OPTIONAL_ORIG_VARS = (
+    "XDG_DATA_DIRS",
+    "GDK_PIXBUF_MODULE_FILE",
+    "GDK_PIXBUF_MODULEDIR",
+    "GTK_PATH",
+    "GTK_EXE_PREFIX",
+    "GTK_IM_MODULE_FILE",
+    "GI_TYPELIB_PATH",
+    "QT_QPA_PLATFORMTHEME",
+)
 
 _TERMINAL_FILE_MANAGERS = ("ranger", "yazi", "nnn", "lf", "mc")
 
@@ -173,6 +215,39 @@ def _build_terminal_command(term: str, fm: str, path: str) -> List[str]:
     return [term, "-e", fm, path]
 
 
+def _collect_ordered_terminals(
+    env: Optional[Dict[str, str]],
+) -> List[str]:
+    """Return ordered, display-compatible terminal executables on PATH."""
+    path_env = env.get("PATH") if env else None
+    is_x11_only = bool(
+        env and env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY")
+    )
+    ordered_terms: List[str] = []
+    seen_names: Set[str] = set()
+
+    env_term = (env.get("TERMINAL") or "").strip() if env else ""
+    if (
+        env_term
+        and Path(env_term).name != "xdg-terminal-exec"
+        and not any(ch.isspace() for ch in env_term)
+        and shutil.which(env_term, path=path_env)
+    ):
+        ordered_terms.append(env_term)
+        seen_names.add(Path(env_term).name)
+
+    for term in _TERMINAL_EMULATORS:
+        if term == "foot" and is_x11_only:
+            continue
+        if term in seen_names:
+            continue
+        if shutil.which(term, path=path_env):
+            ordered_terms.append(term)
+            seen_names.add(term)
+
+    return ordered_terms
+
+
 def _get_terminal_file_manager_candidates(
     target: str, env: Optional[Dict[str, str]] = None
 ) -> List[List[str]]:
@@ -185,17 +260,20 @@ def _get_terminal_file_manager_candidates(
     if not available_fms:
         return []
 
-    available_terms = [
-        t for t in _TERMINAL_EMULATORS
-        if shutil.which(t, path=path_env)
-    ]
-    if not available_terms:
-        return []
+    candidates: List[List[str]] = []
+    if shutil.which("xdg-terminal-exec", path=path_env):
+        candidates.extend(
+            ["xdg-terminal-exec", fm, target] for fm in available_fms
+        )
 
-    term = available_terms[0]
-    return [
-        _build_terminal_command(term, fm, target) for fm in available_fms
-    ]
+    for term in _collect_ordered_terminals(env):
+        term_key = Path(term).name
+        for fm in available_fms:
+            cmd = _build_terminal_command(term_key, fm, target)
+            cmd[0] = term
+            candidates.append(cmd)
+
+    return candidates
 
 
 # =============================================================================
@@ -306,26 +384,21 @@ def _get_clean_desktop_environment() -> Dict[str, str]:
     """
     env = os.environ.copy()
 
-    # Restore the original system library path if PyInstaller modified it.
-    if "LD_LIBRARY_PATH_ORIG" in env:
-        env["LD_LIBRARY_PATH"] = env.pop("LD_LIBRARY_PATH_ORIG")
-    else:
-        env.pop("LD_LIBRARY_PATH", None)
+    # Restore saved *_ORIG values when present; otherwise strip Atlas/bundle
+    # overrides while leaving untouched host variables (e.g. NixOS/DE theme)
+    # intact.
+    for var in _SANITIZED_ENV_VARS:
+        orig_key = f"{var}_ORIG"
+        if orig_key in env:
+            env[var] = env.pop(orig_key)
+        else:
+            env.pop(var, None)
 
-    # Remove Qt and GLib overrides so child processes use host libraries.
-    for var in (
-        "QT_PLUGIN_PATH",
-        "QT_QPA_PLATFORM_PLUGIN_PATH",
-        "QT_QPA_PLATFORM",
-        "QT_STYLE_OVERRIDE",
-        "QML_IMPORT_PATH",
-        "QML2_IMPORT_PATH",
-        "GIO_MODULE_DIR",
-        "NO_AT_BRIDGE",
-    ):
-        env.pop(var, None)
+    for var in _OPTIONAL_ORIG_VARS:
+        orig_key = f"{var}_ORIG"
+        if orig_key in env:
+            env[var] = env.pop(orig_key)
 
-    # Remove frozen Python overrides so host Python helpers execute cleanly.
     if getattr(sys, "frozen", False):
         for var in ("PYTHONPATH", "PYTHONHOME", "_MEIPASS2"):
             env.pop(var, None)
@@ -337,11 +410,11 @@ def _get_linux_file_manager_candidates(
     folder_path: Path,
     env: Optional[Dict[str, str]] = None,
 ) -> List[List[str]]:
-    """Return ordered command candidates to open a folder on Linux.
+    """Return ordered command candidates to open a folder on Linux/POSIX.
 
-    Detects the active desktop session (prioritizing KDE Plasma tools
-    when running on KDE) and appends generic desktop handlers and
-    terminal-based file managers for minimal/tiling setups.
+    Detects the active desktop session (prioritizing KDE Plasma
+    dispatchers when running on KDE), then standard generic dispatchers
+    and direct GUI/terminal fallbacks.
 
     Args:
         folder_path (Path): Path to the folder to open.
@@ -355,19 +428,20 @@ def _get_linux_file_manager_candidates(
     if _is_kde():
         candidates = [
             ["xdg-open", target],
-            ["dolphin", target],
             ["kde-open6", target],
             ["kde-open5", target],
             ["kde-open", target],
             ["kioclient6", "exec", target],
             ["kioclient5", "exec", target],
-            ["krusader", target],
             ["gio", "open", target],
+            ["dolphin", target],
+            ["krusader", target],
         ]
     else:
         candidates = [
             ["xdg-open", target],
             ["gio", "open", target],
+            ["exo-open", target],
             ["dolphin", target],
             ["nautilus", target],
             ["thunar", target],
@@ -387,12 +461,99 @@ def _get_linux_file_manager_candidates(
     return candidates
 
 
+def _spawn_opener_process(
+    cmd: List[str], env: Dict[str, str]
+) -> subprocess.Popen:
+    """Spawn an opener command detached with null standard streams."""
+    return subprocess.Popen(
+        cmd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def _stop_timed_out_process(proc: subprocess.Popen) -> None:
+    """Terminate or kill a timed-out dispatcher process without hanging."""
+    try:
+        proc.terminate()
+        proc.wait(timeout=0.2)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        try:
+            proc.wait(timeout=0.2)
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def _reap_process(proc: subprocess.Popen) -> None:
+    """Wait for a detached child process so it leaves no zombie entry."""
+    try:
+        proc.wait()
+    except Exception as exc:
+        LOGGER.debug("Background opener reap error: %s", exc)
+
+
+def _run_dispatcher_command(cmd: List[str], env: Dict[str, str]) -> bool:
+    """Run a short-lived desktop dispatcher with a timeout guard."""
+    exe = cmd[0]
+    proc = _spawn_opener_process(cmd, env)
+    try:
+        returncode = proc.wait(timeout=OPENER_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        LOGGER.warning(
+            "Opener '%s' timed out after %ds (likely D-Bus/portal hang); "
+            "trying next candidate",
+            exe,
+            OPENER_TIMEOUT_SECONDS,
+        )
+        _stop_timed_out_process(proc)
+        return False
+
+    if returncode == 0 or (
+        returncode is not None and not isinstance(returncode, int)
+    ):
+        return True
+
+    LOGGER.debug("Opener '%s' failed (exit code %s)", exe, returncode)
+    return False
+
+
+def _run_detached_command(cmd: List[str], env: Dict[str, str]) -> bool:
+    """Launch a foreground file manager and leave it detached once alive."""
+    exe = cmd[0]
+    proc = _spawn_opener_process(cmd, env)
+    deadline = time.monotonic() + DIRECT_LAUNCH_GRACE_SECONDS
+
+    while True:
+        returncode = proc.poll()
+        if returncode is not None:
+            if returncode == 0 or not isinstance(returncode, int):
+                return True
+            LOGGER.debug(
+                "Opener '%s' exited early (exit code %s)", exe, returncode
+            )
+            return False
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            threading.Thread(
+                target=_reap_process, args=(proc,), daemon=True
+            ).start()
+            return True
+        time.sleep(min(_DIRECT_POLL_INTERVAL, remaining))
+
+
 def _run_linux_open(folder_path: Path) -> bool:
     """Execute candidate commands to open a folder on Linux/POSIX.
 
-    Iterates through candidate file openers, executing each with a
-    sanitized desktop environment and timeout to prevent D-Bus
-    hangs, until one exits successfully.
+    Tries desktop dispatchers with a timeout guard to prevent D-Bus/portal
+    hangs, then detached GUI and terminal file managers without terminating
+    long-lived foreground windows.
 
     Args:
         folder_path (Path): Path to the folder to open.
@@ -407,43 +568,24 @@ def _run_linux_open(folder_path: Path) -> bool:
 
     for cmd in candidates:
         exe = cmd[0]
+        exe_name = Path(exe).name
         # Always attempt xdg-open; for other tools require binary presence.
         if (
-            exe != "xdg-open"
+            exe_name != "xdg-open"
             and shutil.which(exe, path=env.get("PATH")) is None
         ):
             continue
 
         try:
-            result = subprocess.run(
-                cmd,
-                env=env,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=OPENER_TIMEOUT_SECONDS,
+            is_dispatcher = exe_name in _DISPATCHER_OPENERS
+            opened = (
+                _run_dispatcher_command(cmd, env)
+                if is_dispatcher
+                else _run_detached_command(cmd, env)
             )
-            returncode = getattr(result, "returncode", None)
-            if returncode == 0 or (
-                returncode is not None and not isinstance(returncode, int)
-            ):
+            if opened:
                 LOGGER.info("Opened folder using %s: %s", exe, folder_path)
                 return True
-
-            stderr_msg = result.stderr.strip() if result.stderr else ""
-            LOGGER.debug(
-                "Opener '%s' failed (exit code %s): %s",
-                exe,
-                returncode,
-                stderr_msg,
-            )
-        except subprocess.TimeoutExpired:
-            LOGGER.warning(
-                "Opener '%s' timed out after %ds (likely D-Bus/portal hang); "
-                "trying next candidate",
-                exe,
-                OPENER_TIMEOUT_SECONDS,
-            )
         except Exception as exc:
             LOGGER.debug("Failed to execute '%s': %s", exe, exc)
 

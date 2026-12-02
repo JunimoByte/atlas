@@ -27,7 +27,9 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.8"
+          # Ubuntu 26.04 drops prebuilt Python 3.8; ruff enforces py38 via
+          # pyproject.toml while the test job runs Python 3.8 in Docker.
+          python-version: "3.14"
 
       - name: Install dependencies
         run: |
