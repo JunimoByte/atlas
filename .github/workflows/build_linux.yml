@@ -126,8 +126,10 @@ jobs:
                 desktop-file-utils
               ldconfig
 
-              # 2. Setup dev environment (matches VM build)
+              # 2. Setup dev environment (matches VM build) and ensure PyQt6
+              # is installed for Qt 6 bundling while preserving glibc 2.31.
               source scripts/setup_dev.sh
+              python -m pip install "PyQt6>=6.0,<6.8"
 
               # 3. AppImage packaging tool with multi-release fallback
               APPIMAGETOOL_URLS=(

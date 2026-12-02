@@ -12,6 +12,7 @@ import errno
 import itertools
 import logging
 import os
+import stat
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -241,6 +242,25 @@ def _stream_file_to_zip_entry(
     return True
 
 
+def _is_regular_source_file(file_path: Path) -> bool:
+    """Return True when file_path is a non-link, non-junction regular file."""
+    try:
+        st = os.lstat(file_path)
+    except OSError as error:
+        LOGGER.warning(
+            "Skipped (I/O error / file in use): %s - %s",
+            file_path,
+            error,
+        )
+        return False
+
+    if not stat.S_ISREG(st.st_mode) or is_junction(file_path):
+        LOGGER.warning("Skipping non-regular file/link: %s", file_path)
+        return False
+
+    return True
+
+
 def _write_file_to_zip(
     zip_file: zipfile.ZipFile,
     file_path: Path,
@@ -266,8 +286,7 @@ def _write_file_to_zip(
             it as a fatal archive failure.
 
     """
-    if file_path.is_symlink() or is_junction(file_path):
-        LOGGER.warning("Skipping symlink/junction: %s", file_path)
+    if not _is_regular_source_file(file_path):
         return False
 
     try:
@@ -395,8 +414,7 @@ def write_zip(  # noqa: C901
                 if cancel_callback and cancel_callback():
                     return
 
-                if file_path.is_symlink() or is_junction(file_path):
-                    LOGGER.warning("Skipping symlink/junction: %s", file_path)
+                if not _is_regular_source_file(file_path):
                     continue
 
                 try:

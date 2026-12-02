@@ -10,6 +10,7 @@ normalization.
 
 import errno
 import os
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -619,21 +620,80 @@ def test_get_temp_zip_path_uses_os_random_bytes(
     assert result.name == f"archive.{os.getpid()}_12345678.zip.tmp"
 
 
-def test_write_file_to_zip_skips_symlink(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "file_mode",
+    [
+        pytest.param(stat.S_IFLNK | 0o777, id="symlink"),
+        pytest.param(stat.S_IFIFO | 0o600, id="fifo"),
+        pytest.param(stat.S_IFSOCK | 0o600, id="socket"),
+        pytest.param(stat.S_IFCHR | 0o600, id="char-device"),
+        pytest.param(stat.S_IFDIR | 0o755, id="directory"),
+    ],
+)
+def test_write_file_to_zip_skips_non_regular_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_mode: int
 ) -> None:
-    """Verify that symbolic links are skipped by _write_file_to_zip."""
+    """Verify symlinks and POSIX special files are skipped before open()."""
     real_file = tmp_path / "target.txt"
     real_file.write_text("secret")
 
     zip_path = tmp_path / "out.zip"
     zi = archive.create_zip_info(real_file)
+    zi.filename = "target.txt"
 
-    monkeypatch.setattr(Path, "is_symlink", lambda self: True)
+    real_lstat = os.lstat
+
+    def fake_lstat(
+        path: object, *args: object, **kwargs: object
+    ) -> os.stat_result:
+        st = real_lstat(path, *args, **kwargs)
+        if not args and not kwargs and Path(str(path)) == real_file:
+            values = list(st)
+            values[stat.ST_MODE] = file_mode
+            return os.stat_result(values)
+        return st
+
+    monkeypatch.setattr(archive.os, "lstat", fake_lstat)
 
     with zipfile.ZipFile(zip_path, "w") as zf:
         written = archive._write_file_to_zip(zf, real_file, zi)
         assert written is False
+
+
+def test_write_zip_skips_special_file_swapped_after_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify write_zip skips a file replaced with a FIFO without hanging."""
+    source = tmp_path / "profile"
+    source.mkdir()
+    good_file = source / "good.txt"
+    good_file.write_text("safe")
+    swapped_file = source / "pipe_target.txt"
+    swapped_file.write_text("original")
+
+    zip_path = tmp_path / "out.zip"
+    real_lstat = os.lstat
+
+    def fake_lstat(
+        path: object, *args: object, **kwargs: object
+    ) -> os.stat_result:
+        st = real_lstat(path, *args, **kwargs)
+        if not args and not kwargs and Path(str(path)) == swapped_file:
+            values = list(st)
+            values[stat.ST_MODE] = stat.S_IFIFO | 0o600
+            return os.stat_result(values)
+        return st
+
+    monkeypatch.setattr(archive.os, "lstat", fake_lstat)
+
+    archive.write_zip(
+        [(source, good_file), (source, swapped_file)],
+        zip_path,
+    )
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = [Path(info.filename).name for info in zf.infolist()]
+        assert names == ["good.txt"]
 
 
 # =============================================================================
