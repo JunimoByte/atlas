@@ -69,10 +69,13 @@ jobs:
             exit 1
           fi
 
-      - name: Verify offline Linux payload
-        run: >
-          docker run --rm --network none atlas-tests
-          python -m PyInstaller --noconfirm --clean appimage.spec
+      - name: Build and smoke-test offline Linux payload
+        run: |
+          docker run --rm --network none atlas-tests sh -c '
+            python -m PyInstaller --noconfirm --clean appimage.spec &&
+            ./dist/Atlas.AppDir/usr/bin/atlas --version &&
+            ./dist/Atlas.AppDir/usr/bin/atlas --cli --list
+          '
 
       - name: Run tests with networking disabled
         run: docker run --rm --network none atlas-tests

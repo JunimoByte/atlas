@@ -605,6 +605,20 @@ def test_get_temp_zip_path_unique(tmp_path: Path) -> None:
     assert p1.parent == target.parent
 
 
+def test_get_temp_zip_path_uses_os_random_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep temporary-name generation independent of the uuid module."""
+    target = tmp_path / "archive.zip"
+    monkeypatch.setattr(
+        archive.os, "urandom", lambda _: b"\x12\x34\x56\x78"
+    )
+
+    result = archive._get_temp_zip_path(target)
+
+    assert result.name == f"archive.{os.getpid()}_12345678.zip.tmp"
+
+
 def test_write_file_to_zip_skips_symlink(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

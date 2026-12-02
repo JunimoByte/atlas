@@ -12,7 +12,6 @@ import errno
 import itertools
 import logging
 import os
-import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -348,7 +347,7 @@ def _archive_root_names(sources: Iterable[Path]) -> Dict[Path, str]:
 
 def _get_temp_zip_path(zip_path: Path) -> Path:
     """Return a unique temporary ZIP path in the same directory."""
-    token = f"{os.getpid()}_{uuid.uuid4().hex[:8]}"
+    token = f"{os.getpid()}_{os.urandom(4).hex()}"
     return zip_path.with_name(f"{zip_path.stem}.{token}.zip.tmp")
 
 

@@ -217,7 +217,7 @@ _standard_library_excludes = [
     # pathlib may require urllib parsing support. urllib.request remains in
     # the explicit excludes below, but is not enforced here because some
     # PyInstaller/Python combinations retain it in their analysis graph.
-    "socket", "ssl", "uuid", "pdb", "optparse", "getopt",
+    "socket", "ssl", "pdb", "optparse", "getopt",
     "fractions", "decimal", "statistics", "hashlib", "hmac", "secrets",
     "ftplib", "imaplib", "poplib", "smtplib", "telnetlib", "nntplib", "cgi",
     "cgitb", "wsgiref", "mimetypes",
