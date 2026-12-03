@@ -268,12 +268,31 @@ def _get_linux_candidates() -> list:
     return candidates
 
 
+def _find_xdg_user_dirs_file() -> Optional[Path]:
+    """Locate ``user-dirs.dirs``, falling back to ``~/.config`` in Flatpak."""
+    default_config_dir = Path.home() / ".config"
+    config_home = os.environ.get("XDG_CONFIG_HOME")
+    candidates = [Path(config_home) if config_home else default_config_dir]
+
+    if os.environ.get("FLATPAK_ID") and candidates[0] != default_config_dir:
+        candidates.append(default_config_dir)
+
+    for config_dir in candidates:
+        dirs_file = config_dir / "user-dirs.dirs"
+        if dirs_file.is_file():
+            return dirs_file
+
+    LOGGER.debug("user-dirs.dirs not found in %s", candidates)
+    return None
+
+
 def _parse_xdg_user_dirs_file() -> Optional[Path]:
     """Read XDG_DOWNLOAD_DIR from ``user-dirs.dirs``.
 
     The file is typically located at
-    ``$XDG_CONFIG_HOME/user-dirs.dirs`` or, when that variable
-    is unset, ``~/.config/user-dirs.dirs``.  Lines usually have the
+    ``$XDG_CONFIG_HOME/user-dirs.dirs`` (falling back to
+    ``~/.config/user-dirs.dirs`` inside Flatpak when ``XDG_CONFIG_HOME``
+    points into the app sandbox).  Lines usually have the
     format ``XDG_DOWNLOAD_DIR="$HOME/Downloads"``, but single quotes
     and unquoted paths are fully supported, alongside proper POSIX
     environment variable expansion.
@@ -282,13 +301,8 @@ def _parse_xdg_user_dirs_file() -> Optional[Path]:
         Optional[Path]: Parsed path, or None if unavailable.
 
     """
-    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
-        Path.home(), ".config"
-    )
-    dirs_file = Path(config_home) / "user-dirs.dirs"
-
-    if not dirs_file.is_file():
-        LOGGER.debug("user-dirs.dirs not found at %s", dirs_file)
+    dirs_file = _find_xdg_user_dirs_file()
+    if dirs_file is None:
         return None
 
     try:

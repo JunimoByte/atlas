@@ -248,6 +248,31 @@ def test_parse_xdg_user_dirs_empty_config_home(tmp_path: Path) -> None:
         assert result is None
 
 
+def test_parse_xdg_user_dirs_flatpak_falls_back_to_host_config(
+    tmp_path: Path,
+) -> None:
+    """Flatpak falls back to ~/.config/user-dirs.dirs when sandbox lacks it."""
+    sandbox_config = tmp_path / ".var" / "app" / "org.test.Atlas" / "config"
+    sandbox_config.mkdir(parents=True)
+    host_config = tmp_path / ".config"
+    host_config.mkdir()
+    (host_config / "user-dirs.dirs").write_text(
+        'XDG_DOWNLOAD_DIR="$HOME/CustomDownloads"\n',
+        encoding="utf-8",
+    )
+
+    with patch.object(Path, "home", return_value=tmp_path), patch.dict(
+        "os.environ",
+        {
+            "FLATPAK_ID": "org.test.Atlas",
+            "XDG_CONFIG_HOME": str(sandbox_config),
+        },
+        clear=True,
+    ):
+        result = directories._parse_xdg_user_dirs_file()
+        assert result == tmp_path / "CustomDownloads"
+
+
 def test_flatpak_downloads_dir_empty_data_home(tmp_path: Path) -> None:
     """Verify empty XDG_DATA_HOME falls back to default Flatpak data path."""
     with patch.dict(
