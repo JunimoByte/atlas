@@ -22,7 +22,7 @@ never writing to any browser directory.
 
 - **300+ Supported Browsers:** Comprehensive auto-detection for Chromium,
   Gecko, and legacy engines (Firefox, Chrome, Brave, Zen, LibreWolf,
-  Waterfox, Floorp, Vivaldi, Arc, and 290+ more).
+  Waterfox, Floorp, Vivaldi, Arc, and hundreds more).
 - **Intelligent Cache Stripping:** Excludes caches and disposable data,
   often shrinking 1 GB+ profiles to ~100 MB while preserving bookmarks,
   history, extensions, and preferences.
