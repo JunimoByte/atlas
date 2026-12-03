@@ -20,3 +20,4 @@ For more information on ADRs, see [adr.github.io](https://adr.github.io/).
 11. [Command-Line Argument Parsing: atlas.args](0011-argument-parsing.md)
 12. [Windows MSIX & Store Distribution](0012-windows-msix-distribution.md)
 13. [Unified Application Versioning](0013-unified-application-versioning.md)
+14. [Linux Qt Platform Default: Force XCB Until Major Release](0014-linux-xcb-platform-default.md)

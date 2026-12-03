@@ -169,6 +169,15 @@ def test_bsd_qt_backend_preserves_user_override() -> None:
         assert os.environ.get("QT_QPA_PLATFORM") == "wayland"
 
 
+def test_linux_qt_backend_defaults_to_xcb_on_wayland() -> None:
+    """Linux keeps xcb default on Wayland unless overridden via env var."""
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, {"WAYLAND_DISPLAY": "wayland-0"}, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+
+
 # =============================================================================
 # TESTS — DESKTOP INTEGRATION ON BSD
 # =============================================================================

@@ -71,14 +71,19 @@ def _configure_frozen_linux_environment() -> None:
 def _configure_linux_environment() -> None:
     """Use XCB unless the user explicitly selects another Qt backend.
 
-    This retains working X11/XWayland support for every desktop, including
-    tiling window managers. ``QT_QPA_PLATFORM`` always takes precedence.
+    Forcing ``xcb`` unconditionally is an intentional trade-off until
+    the next major release (planned removal in a 2029 or 2030 build):
+    it preserves native theming on older Ubuntu versions alongside
+    consistent X11/XWayland tiling WM behavior. ``QT_QPA_PLATFORM``
+    always takes precedence when set.
     """
     if not sys.platform.startswith(
         ("linux", "freebsd", "openbsd", "netbsd", "dragonfly", "sunos")
     ) or os.environ.get("QT_QPA_PLATFORM"):
         return
 
+    # Intentional trade-off to preserve theming on older Ubuntu versions
+    # until the next major release; planned for removal in a 2029/2030 build.
     os.environ["QT_QPA_PLATFORM"] = "xcb"
     LOGGER.debug("QT_QPA_PLATFORM set to 'xcb' for Linux.")
 
