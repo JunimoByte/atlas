@@ -10,7 +10,6 @@ Designed for modular testing and separation from PyQt signals.
 # IMPORTS
 # =============================================================================
 
-import errno
 import gc
 import logging
 import platform
@@ -23,6 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from atlas.backup import archive
 from atlas.backup import profile as Profile  # noqa: N812
 from atlas.backup import size as Size  # noqa: N812
+from atlas.backup.disk import is_disk_full
 from atlas.backup.size import ScanError, ScanTimeoutError
 from atlas.lib import browsers
 
@@ -40,12 +40,6 @@ MAX_RETRIES = 3
 RETRY_DELAY = 1.0
 SIGNAL_BATCH_INTERVAL = 0.5
 PROGRESS_BATCH_INTERVAL = 0.25
-WINERROR_DISK_FULL = 112
-WINERROR_HANDLE_DISK_FULL = 39
-STORAGE_EXHAUSTED_ERRNOS = {errno.ENOSPC}
-
-if hasattr(errno, "EDQUOT"):
-    STORAGE_EXHAUSTED_ERRNOS.add(errno.EDQUOT)
 
 
 class _ProgressTracker:
@@ -132,15 +126,6 @@ class PipelineResult(Enum):
     NO_BROWSERS_FOUND = "no_browsers_found"
     INSUFFICIENT_DISK_SPACE = "insufficient_disk_space"
     FAILED = "failed"
-
-
-def _is_disk_full(error: OSError) -> bool:
-    """Return True for exhausted storage or an exhausted disk quota."""
-    return bool(
-        error.errno in STORAGE_EXHAUSTED_ERRNOS
-        or getattr(error, "winerror", None)
-        in (WINERROR_DISK_FULL, WINERROR_HANDLE_DISK_FULL)
-    )
 
 
 class Pipeline:
@@ -275,7 +260,7 @@ class Pipeline:
             except OSError as error:
                 if (
                     isinstance(error, (PermissionError, FileNotFoundError))
-                    or _is_disk_full(error)
+                    or is_disk_full(error)
                 ):
                     LOGGER.debug(
                         "Non-retryable OSError on attempt %d: %s",
@@ -561,7 +546,7 @@ class Pipeline:
                 backup_succeeded = False
                 LOGGER.warning("Skipped archive %s: %s", zip_name, error)
             except OSError as error:
-                if _is_disk_full(error):
+                if is_disk_full(error):
                     LOGGER.critical("Disk full during backup: %s", error)
                     self._disk_full = True
                     return False

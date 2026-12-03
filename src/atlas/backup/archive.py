@@ -8,7 +8,6 @@ Handles safe compression of browser profile directories with error handling.
 # IMPORTS
 # =============================================================================
 
-import errno
 import itertools
 import logging
 import os
@@ -27,7 +26,7 @@ from typing import (
 )
 
 from atlas.backup.attribute import create_zip_info
-from atlas.backup.disk import relative_zip_path, safe_unlink
+from atlas.backup.disk import is_disk_full, relative_zip_path, safe_unlink
 from atlas.backup.filter import scan_files
 from atlas.lib.directories import get_downloads_dir
 from atlas.lib.system import is_junction
@@ -44,13 +43,7 @@ LOGGER = logging.getLogger(__name__)
 
 CHUNK_SIZE = 1024 * 1024
 ATLAS_SUBDIR = "Backup"
-WINERROR_DISK_FULL = 112
-WINERROR_HANDLE_DISK_FULL = 39
-STORAGE_EXHAUSTED_ERRNOS = {errno.ENOSPC}
 ZIP_OUTPUT_DIR = None  # type: Optional[Path]
-
-if hasattr(errno, "EDQUOT"):
-    STORAGE_EXHAUSTED_ERRNOS.add(errno.EDQUOT)
 
 # =============================================================================
 # FUNCTIONS
@@ -178,15 +171,6 @@ def _resolve_output_zip_path(zip_name: str) -> Path:
     return zip_path
 
 
-def _is_disk_full(error: OSError) -> bool:
-    """Return True for exhausted storage or an exhausted disk quota."""
-    return (
-        error.errno in STORAGE_EXHAUSTED_ERRNOS
-        or getattr(error, "winerror", None)
-        in (WINERROR_DISK_FULL, WINERROR_HANDLE_DISK_FULL)
-    )
-
-
 def _stream_file_to_zip_entry(
     src_file: BinaryIO,
     dest_file: BinaryIO,
@@ -203,7 +187,7 @@ def _stream_file_to_zip_entry(
         try:
             chunk = read(CHUNK_SIZE)
         except OSError as error:
-            if _is_disk_full(error):
+            if is_disk_full(error):
                 LOGGER.error("Disk full during backup: %s", error)
                 raise
             if bytes_written > 0:
@@ -242,8 +226,8 @@ def _stream_file_to_zip_entry(
     return True
 
 
-def _is_regular_source_file(file_path: Path) -> bool:
-    """Return True when file_path is a non-link, non-junction regular file."""
+def _lstat_regular_source_file(file_path: Path) -> Optional[os.stat_result]:
+    """Return ``os.lstat`` when ``file_path`` is a non-link regular file."""
     try:
         st = os.lstat(file_path)
     except OSError as error:
@@ -252,13 +236,18 @@ def _is_regular_source_file(file_path: Path) -> bool:
             file_path,
             error,
         )
-        return False
+        return None
 
     if not stat.S_ISREG(st.st_mode) or is_junction(file_path):
         LOGGER.warning("Skipping non-regular file/link: %s", file_path)
-        return False
+        return None
 
-    return True
+    return st
+
+
+def _is_regular_source_file(file_path: Path) -> bool:
+    """Return True when file_path is a non-link, non-junction regular file."""
+    return _lstat_regular_source_file(file_path) is not None
 
 
 def _write_file_to_zip(
@@ -310,7 +299,7 @@ def _write_file_to_zip(
                     chunk_callback,
                 )
     except OSError as error:
-        if _is_disk_full(error):
+        if is_disk_full(error):
             LOGGER.error("Disk full during backup: %s", error)
             raise
         raise
@@ -414,7 +403,8 @@ def write_zip(  # noqa: C901
                 if cancel_callback and cancel_callback():
                     return
 
-                if not _is_regular_source_file(file_path):
+                st = _lstat_regular_source_file(file_path)
+                if st is None:
                     continue
 
                 try:
@@ -432,7 +422,7 @@ def write_zip(  # noqa: C901
                         rel_path = "{}/{}".format(
                             archive_root_name, relative_file_path
                         )
-                    zip_info = create_zip_info(file_path)
+                    zip_info = create_zip_info(file_path, stat_result=st)
                     zip_info.filename = rel_path
 
                     # Write file contents to ZIP.
@@ -534,7 +524,7 @@ def compress(  # noqa: C901
     try:
         zip_path = _resolve_output_zip_path(zip_name)
     except OSError as error:
-        if _is_disk_full(error):
+        if is_disk_full(error):
             raise
         LOGGER.error("Invalid zip output path: %s", error)
         return None
@@ -576,7 +566,7 @@ def compress(  # noqa: C901
         raise
     except OSError as error:
         safe_unlink(zip_path)
-        if _is_disk_full(error):
+        if is_disk_full(error):
             raise
         LOGGER.error("Failed to create zip archive: {}".format(error))
         return None

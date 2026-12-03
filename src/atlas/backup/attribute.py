@@ -43,7 +43,8 @@ def safe_zipinfo_date(
     Args:
         file_path (Path): Path to the file.
         mtime (Optional[float]): Pre-fetched modification timestamp.
-            If None, stat() is called to obtain it.
+            If None, lstat() is called to obtain it without following
+            symlinks.
 
     Returns:
         Tuple[int, int, int, int, int, int]: Date tuple (Y, M, D, h, m, s).
@@ -51,7 +52,7 @@ def safe_zipinfo_date(
     """
     try:
         if mtime is None:
-            mtime = file_path.stat().st_mtime
+            mtime = file_path.lstat().st_mtime
         dt = datetime.fromtimestamp(max(0.0, mtime))
         year = max(ZIP_MIN_YEAR, min(dt.year, ZIP_MAX_YEAR))
         return (
@@ -106,11 +107,16 @@ def set_file_permissions(st_mode: int) -> int:
     return st_mode << 16
 
 
-def create_zip_info(file_path: Path) -> zipfile.ZipInfo:
+def create_zip_info(
+    file_path: Path, stat_result: Optional[os.stat_result] = None
+) -> zipfile.ZipInfo:
     """Create a ZipInfo object with metadata from the file.
 
     Args:
         file_path (Path): File to create ZipInfo for.
+        stat_result (Optional[os.stat_result]): Optional pre-fetched
+            ``lstat`` result to avoid redundant metadata lookups or
+            following symlinks.
 
     Returns:
         zipfile.ZipInfo: Configured ZipInfo object.
@@ -119,7 +125,7 @@ def create_zip_info(file_path: Path) -> zipfile.ZipInfo:
     zi = zipfile.ZipInfo()
     zi.compress_type = zipfile.ZIP_DEFLATED
     try:
-        st = file_path.stat()
+        st = stat_result if stat_result is not None else file_path.lstat()
         zi.date_time = safe_zipinfo_date(file_path, st.st_mtime)
         zi.external_attr = set_file_permissions(st.st_mode)
     except OSError as error:

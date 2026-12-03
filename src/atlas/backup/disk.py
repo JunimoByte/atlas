@@ -7,10 +7,10 @@ Filesystem helpers for archive operations.
 # IMPORTS
 # =============================================================================
 
+import errno
 import logging
 import os
 from pathlib import Path
-from typing import List, Optional
 
 # =============================================================================
 # LOGGING
@@ -19,8 +19,28 @@ from typing import List, Optional
 LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
+# CONSTANTS
+# =============================================================================
+
+WINERROR_DISK_FULL = 112
+WINERROR_HANDLE_DISK_FULL = 39
+STORAGE_EXHAUSTED_ERRNOS = {errno.ENOSPC}
+
+if hasattr(errno, "EDQUOT"):
+    STORAGE_EXHAUSTED_ERRNOS.add(errno.EDQUOT)
+
+# =============================================================================
 # FUNCTIONS
 # =============================================================================
+
+
+def is_disk_full(error: OSError) -> bool:
+    """Return True for exhausted storage or an exhausted disk quota."""
+    return bool(
+        error.errno in STORAGE_EXHAUSTED_ERRNOS
+        or getattr(error, "winerror", None)
+        in (WINERROR_DISK_FULL, WINERROR_HANDLE_DISK_FULL)
+    )
 
 
 def safe_unlink(path: Path) -> None:
@@ -34,23 +54,6 @@ def safe_unlink(path: Path) -> None:
         path.unlink(missing_ok=True)
     except OSError as error:
         LOGGER.warning("Failed to delete {}: {}".format(path, error))
-
-
-def find_base_path(file_path: Path, sources: List[Path]) -> Optional[Path]:
-    """Find which source directory contains the file.
-
-    Args:
-        file_path (Path): File to locate.
-        sources (List[Path]): List of source directories.
-
-    Returns:
-        Optional[Path]: The base path if found, None otherwise.
-
-    """
-    for source in sources:
-        if source in file_path.parents:
-            return source
-    return None
 
 
 def relative_zip_path(file_path: Path, base_path: Path) -> str:

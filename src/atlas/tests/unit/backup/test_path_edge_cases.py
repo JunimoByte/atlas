@@ -197,7 +197,7 @@ def test_create_zip_info_handles_inaccessible_file(
 
     mock_stat = MagicMock(side_effect=OSError("Access denied"))
     with pytest.MonkeyPatch().context() as mp:
-        mp.setattr(Path, "stat", mock_stat)
+        mp.setattr(Path, "lstat", mock_stat)
         zi = create_zip_info(target_file)
         assert zi.date_time == (1980, 1, 1, 0, 0, 0)
         assert zi.compress_type == zipfile.ZIP_DEFLATED

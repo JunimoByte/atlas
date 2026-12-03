@@ -151,6 +151,43 @@ def test_create_zip_info_sets_compress_deflated(sample_file: Path) -> None:
     assert zi.compress_type == zipfile.ZIP_DEFLATED
 
 
+def test_create_zip_info_reuses_provided_stat_result(
+    sample_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify pre-fetched stat_result avoids extra filesystem stat calls."""
+    st = sample_file.lstat()
+
+    def unexpected_lstat(self: Path) -> object:
+        raise AssertionError("lstat should not run when stat_result is given")
+
+    monkeypatch.setattr(Path, "lstat", unexpected_lstat)
+    zi = attribute.create_zip_info(sample_file, stat_result=st)
+    assert zi.date_time[0] >= 1980
+    assert zi.compress_type == zipfile.ZIP_DEFLATED
+
+
+def test_create_zip_info_does_not_follow_symlinks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify create_zip_info inspects the entry via lstat, not stat()."""
+    target = tmp_path / "file.txt"
+    target.write_text("data", encoding="utf-8")
+    called = []
+    real_lstat = Path.lstat
+
+    def spy_lstat(self: Path):
+        called.append(self)
+        return real_lstat(self)
+
+    def forbidden_stat(self: Path, *args: object, **kwargs: object) -> object:
+        raise AssertionError("create_zip_info must use lstat(), not stat()")
+
+    monkeypatch.setattr(Path, "lstat", spy_lstat)
+    monkeypatch.setattr(Path, "stat", forbidden_stat)
+    attribute.create_zip_info(target)
+    assert called == [target]
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================
