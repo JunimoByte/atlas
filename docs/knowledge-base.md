@@ -125,7 +125,7 @@ thread. Background helpers must never create dialogs or mutate widgets.
 
 `backup.worker.Worker` is only a Qt adapter. The backup workflow itself is
 implemented in the Qt-free `backup.pipeline.Pipeline`, which can be used from
-tests and headless code through `backup.runner.run_pipeline`.
+tests and headless code directly without `QApplication`.
 
 ## Backup Data Flow
 
