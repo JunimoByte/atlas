@@ -29,6 +29,7 @@ __all__ = [
 _THEME_EXPORTS = {"initialize", "apply", "backdrop", "icon"}
 
 
+# Do NOT convert to top-level imports: headless --cli runs without PyQt.
 def __getattr__(name: str) -> Any:
     """Lazily import Qt-dependent theme helpers on first access."""
     if name in _THEME_EXPORTS:

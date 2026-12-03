@@ -274,6 +274,8 @@ def _find_xdg_user_dirs_file() -> Optional[Path]:
     config_home = os.environ.get("XDG_CONFIG_HOME")
     candidates = [Path(config_home) if config_home else default_config_dir]
 
+    # Fall back to ~/.config only in Flatpak (where XDG_CONFIG_HOME points
+    # into the app sandbox); native hosts must honor explicit XDG_CONFIG_HOME.
     if os.environ.get("FLATPAK_ID") and candidates[0] != default_config_dir:
         candidates.append(default_config_dir)
 

@@ -275,6 +275,8 @@ def _write_file_to_zip(
             it as a fatal archive failure.
 
     """
+    # Re-verify right before open(): a file swapped to a FIFO or symlink after
+    # scanning would otherwise block indefinitely or dereference outside root.
     if not _is_regular_source_file(file_path):
         return False
 
@@ -355,6 +357,7 @@ def _archive_root_names(sources: Iterable[Path]) -> Dict[Path, str]:
 
 def _get_temp_zip_path(zip_path: Path) -> Path:
     """Return a unique temporary ZIP path in the same directory."""
+    # Use os.urandom instead of uuid so frozen builds can keep uuid excluded.
     token = f"{os.getpid()}_{os.urandom(4).hex()}"
     return zip_path.with_name(f"{zip_path.stem}.{token}.zip.tmp")
 

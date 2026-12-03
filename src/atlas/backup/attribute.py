@@ -102,6 +102,7 @@ def set_file_permissions(st_mode: int) -> int:
     windows_ver = get_windows_version()
     if windows_ver:
         major, minor = windows_ver
+        # Keep Windows 7/Vista fallback (<= 6.1) for legacy ZIP compatibility.
         if major < 6 or (major == 6 and minor <= 1):
             return 0o600 << 16
     return st_mode << 16
@@ -125,6 +126,7 @@ def create_zip_info(
     zi = zipfile.ZipInfo()
     zi.compress_type = zipfile.ZIP_DEFLATED
     try:
+        # Use lstat(), never stat(), so symlinks are never dereferenced.
         st = stat_result if stat_result is not None else file_path.lstat()
         zi.date_time = safe_zipinfo_date(file_path, st.st_mtime)
         zi.external_attr = set_file_permissions(st.st_mode)

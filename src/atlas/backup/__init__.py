@@ -36,6 +36,7 @@ __all__ = [
 ]
 
 
+# Do NOT convert to a top-level import: headless --cli runs without PyQt.
 def __getattr__(name: str) -> Any:
     """Lazily expose Worker so headless CLI imports never pull in Qt."""
     if name == "Worker":

@@ -32,6 +32,8 @@ LOGGER = logging.getLogger(__name__)
 # BLACKLIST CONFIGURATION
 # =============================================================================
 
+# Keep module-level SKIP_FOLDERS so unit tests can patch size.SKIP_FOLDERS
+# independently of backup.filter.
 SKIP_FOLDERS = set(backup_filter.SKIP_FOLDERS)
 
 # =============================================================================
