@@ -45,13 +45,17 @@ jobs:
             fi
             chmod +x dist/Atlas-x86_64-Portable
 
-            # 3. Stage the portable release bundle
+            # 3. Smoke-test the compiled binary on Solaris
+            ./dist/Atlas-x86_64-Portable --version
+            ./dist/Atlas-x86_64-Portable --cli --list
+
+            # 4. Stage the portable release bundle
             rm -rf dist/Solaris_Release
             mkdir -p dist/Solaris_Release
             cp -p dist/Atlas-x86_64-Portable dist/Solaris_Release/
             cp -p assets/icons/Icon.svg dist/Solaris_Release/
 
-            # 4. Package as tar archive
+            # 5. Package as tar archive
             cd dist
             tar -cvf Atlas-Solaris11-x86_64.tar Solaris_Release/
 
