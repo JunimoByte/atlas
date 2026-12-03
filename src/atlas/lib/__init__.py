@@ -7,12 +7,14 @@ Note: ``integration`` and ``permissions`` are purposely not
 re-exported here.  Both modules import from ``atlas.display``,
 so including them would create a circular import with
 ``atlas.display.popup``, which imports ``atlas.lib.themes``
-and therefore triggers this ``__init__``.
+and therefore triggers this ``__init__``. Theme helpers are loaded
+lazily so CLI execution does not import PyQt.
 """
+
+from typing import Any
 
 from .browsers import grab, verify_entries
 from .read import load_json
-from .themes import apply, backdrop, icon, initialize
 
 __all__ = [
     "verify_entries",
@@ -23,3 +25,14 @@ __all__ = [
     "backdrop",
     "icon",
 ]
+
+_THEME_EXPORTS = {"initialize", "apply", "backdrop", "icon"}
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import Qt-dependent theme helpers on first access."""
+    if name in _THEME_EXPORTS:
+        from . import themes
+
+        return getattr(themes, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
