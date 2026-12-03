@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional, Tuple
 from atlas.compatibility.qt import QtCore, QtGui, QtWidgets
 from atlas.display.controller import Controller, ControllerState
 from atlas.display.controls import (
+    VALID_SIGNALS,
     _get_button,
     configure_button,
     format_elapsed_time,
@@ -35,10 +36,6 @@ LOGGER = logging.getLogger(__name__)
 # CONSTANTS
 # =============================================================================
 
-VALID_SIGNALS: Tuple[str, ...] = (
-    "accepted",
-    "rejected",
-)
 BUTTON_NAMES: Tuple[str, ...] = ("Ok", "Cancel")
 UI_ELEMENTS: Tuple[str, ...] = (
     "progress_bar",
@@ -380,14 +377,8 @@ class Window(QtWidgets.QDialog):
         if cancel_btn:
             cancel_btn.setEnabled(False)
 
-        # Allow the UI to update with "Stopping scan..." before shutting down.
-        # This is safe here because cancel_backup() does not
-        # re-enter the event loop.
-        QtCore.QCoreApplication.processEvents()
-
-        # processEvents() may have delivered the thread-finished signal,
-        # which already transitioned the FSM out of RUNNING.  Only
-        # request cancellation if the pipeline is still active.
+        # cancel_backup() is non-blocking, so return directly to the event
+        # loop to avoid nested processEvents() re-entrancy.
         if self.controller.state == ControllerState.RUNNING:
             self.controller.cancel_backup()
 

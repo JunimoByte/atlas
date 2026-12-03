@@ -33,12 +33,6 @@ THREAD_WAIT_TIMEOUT_MS = 2000
 UPDATE_INTERVAL_MS = 300
 """Interval in milliseconds for elapsed time timer updates."""
 
-SECONDS_PER_HOUR = 3600
-"""Number of seconds in one hour for elapsed time calculations."""
-
-SECONDS_PER_MINUTE = 60
-"""Number of seconds in one minute for elapsed time calculations."""
-
 # =============================================================================
 # CLASSES
 # =============================================================================
