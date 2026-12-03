@@ -20,6 +20,12 @@ import zipfile
 from pathlib import Path
 from typing import Dict, List
 
+import pytest
+
+from atlas import cli
+from atlas.args import parse_args
+from atlas.backup import archive
+
 # =============================================================================
 # HELPERS
 # =============================================================================
@@ -256,3 +262,115 @@ def test_cli_e2e_empty_environment_reports_no_browsers_found(
     assert payload["total_archives"] == 0
     assert not (output_dir / "Firefox.zip").exists()
     assert not list(output_dir.glob("*.tmp"))
+
+
+def test_cli_e2e_plain_text_mode_prints_summary_and_verify(
+    tmp_path: Path,
+) -> None:
+    """Verify human-readable CLI backup output and verification pass."""
+    fake_home = tmp_path / "home"
+    output_dir = tmp_path / "backups"
+    profile_root = _firefox_profile_root(fake_home)
+    _seed_firefox_profile(profile_root)
+    env = _isolated_cli_env(fake_home)
+
+    proc = _run_atlas_cli(
+        [
+            "--cli",
+            "--browser",
+            "Firefox",
+            "--output",
+            str(output_dir),
+            "--verify",
+        ],
+        env,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert "ATLAS CLI MODE" in proc.stdout
+    assert "OK (CRC-32 verified" in proc.stdout
+    assert (output_dir / "Firefox.zip").is_file()
+
+
+@pytest.mark.parametrize(
+    "system_name",
+    ["Linux", "FreeBSD", "OpenBSD", "DragonFly", "SunOS"],
+)
+def test_cli_e2e_posix_platforms_end_to_end(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    system_name: str,
+) -> None:
+    """Exercise full POSIX CLI flow for Linux, BSDs, and Solaris."""
+    fake_home = tmp_path / "home"
+    downloads_dir = tmp_path / "xdg_downloads"
+    restore_dir = tmp_path / "restore"
+    profile_root = fake_home / ".mozilla" / "firefox"
+    expected_files = _seed_firefox_profile(profile_root)
+
+    monkeypatch.setattr("platform.system", lambda: system_name)
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("USERPROFILE", str(fake_home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(fake_home / ".config"))
+    monkeypatch.setenv("XDG_DOWNLOAD_DIR", str(downloads_dir))
+    archive.set_zip_output_dir(None)
+    try:
+        args = parse_args(
+            ["--cli", "--browser", "Firefox", "--verify", "--json"]
+        )
+        exit_code = cli.run_cli(args)
+    finally:
+        archive.set_zip_output_dir(None)
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "success"
+    assert payload["total_archives"] == 1
+    assert payload["archives"][0]["verified"] is True
+
+    expected_zip = downloads_dir.resolve() / "Backup" / "Firefox.zip"
+    assert Path(payload["archives"][0]["archive"]).resolve() == expected_zip
+    _assert_zip_matches_expected(expected_zip, restore_dir, expected_files)
+
+
+def test_cli_e2e_headless_without_display_never_imports_qt(
+    tmp_path: Path,
+) -> None:
+    """Verify headless CLI backup runs without a display server or PyQt."""
+    fake_home = tmp_path / "home"
+    output_dir = tmp_path / "backups"
+    profile_root = _firefox_profile_root(fake_home)
+    _seed_firefox_profile(profile_root)
+
+    env = _isolated_cli_env(fake_home)
+    env["DISPLAY"] = ""
+    env["WAYLAND_DISPLAY"] = ""
+    env["QT_QPA_PLATFORM"] = ""
+
+    script = (
+        "import json, sys; "
+        "sys.argv = ['atlas', '--cli', '--browser', 'Firefox', "
+        f"'--output', {str(output_dir)!r}, '--json']; "
+        "exit_code = 0\n"
+        "try:\n"
+        "    from atlas.main import main\n"
+        "    main()\n"
+        "except SystemExit as exc:\n"
+        "    exit_code = int(exc.code or 0)\n"
+        "assert 'PyQt5' not in sys.modules and 'PyQt6' not in sys.modules, "
+        "'CLI mode unexpectedly imported PyQt'\n"
+        "sys.exit(exit_code)"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(_REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    payload = json.loads(proc.stdout)
+    assert payload["status"] == "success"
+    assert (output_dir / "Firefox.zip").is_file()
