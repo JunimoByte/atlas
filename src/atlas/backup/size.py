@@ -18,8 +18,8 @@ import time
 from pathlib import Path
 from typing import Tuple, Union
 
+from atlas.backup import filter as backup_filter
 from atlas.backup.archive import get_zip_output_dir
-from atlas.lib.read import load_json
 from atlas.lib.system import is_junction
 
 # =============================================================================
@@ -29,17 +29,10 @@ from atlas.lib.system import is_junction
 LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
-# JSONS
+# BLACKLIST CONFIGURATION
 # =============================================================================
 
-try:
-    BLACKLIST_JSON = load_json("blacklist.json")
-    SKIP_FOLDERS = {f.lower() for f in BLACKLIST_JSON.get("SKIP_FOLDERS", [])}
-except Exception as error:
-    LOGGER.error("Failed to load blacklist.json: {}".format(error))
-    raise RuntimeError(
-        "Failed to load required blacklist configuration"
-    ) from error
+SKIP_FOLDERS = set(backup_filter.SKIP_FOLDERS)
 
 # =============================================================================
 # CONSTANTS
@@ -208,7 +201,14 @@ def get_directory_size(  # noqa: C901
                             if entry.name.lower() not in SKIP_FOLDERS:
                                 stack.append(entry.path)
                         elif entry.is_file(follow_symlinks=False):
-                            total += entry.stat(follow_symlinks=False).st_size
+                            if backup_filter.should_skip_filename(entry.name):
+                                continue
+                            file_size = entry.stat(
+                                follow_symlinks=False
+                            ).st_size
+                            if file_size > backup_filter.MAX_FILE_SIZE:
+                                continue
+                            total += file_size
                     except OSError as error:
                         LOGGER.debug(
                             "Error accessing %s: %s", entry.path, error

@@ -83,6 +83,28 @@ def test_get_directory_size_excludes_blacklisted_folder(
     assert get_directory_size(tmp_path) == 100
 
 
+def test_get_directory_size_excludes_blacklisted_files_and_oversized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify size estimation mirrors file extension and max-size filters."""
+    monkeypatch.setattr(
+        size_module.backup_filter, "SKIP_FILE_EXTENSION", {".tmp"}
+    )
+    monkeypatch.setattr(
+        size_module.backup_filter,
+        "SKIP_FILE_WITH_EXTENSION",
+        {".dat": {"unins000.dat"}},
+    )
+    monkeypatch.setattr(size_module.backup_filter, "MAX_FILE_SIZE", 150)
+
+    (tmp_path / "temp.tmp").write_bytes(b"x" * 400)
+    (tmp_path / "unins000.dat").write_bytes(b"x" * 300)
+    (tmp_path / "huge.bin").write_bytes(b"x" * 200)
+    (tmp_path / "keep.txt").write_bytes(b"x" * 80)
+
+    assert get_directory_size(tmp_path) == 80
+
+
 def test_get_directory_size_empty_directory(tmp_path: Path) -> None:
     """Verify that empty directories have zero size."""
     assert get_directory_size(tmp_path) == 0
