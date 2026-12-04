@@ -5,6 +5,16 @@ on:
     branches: [alpha, beta, main]
   pull_request:
     branches: [alpha, beta, main]
+  schedule:
+    # Monthly heartbeat test run at 00:00 UTC on the 1st of every month
+    - cron: '0 0 1 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint:
@@ -12,12 +22,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.8"
+          # Ubuntu 26.04 drops prebuilt Python 3.8; ruff enforces py38 via
+          # pyproject.toml while the test job runs Python 3.8 in Docker.
+          python-version: "3.14"
 
       - name: Install dependencies
         run: |
@@ -36,15 +48,36 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build Docker image
-        run: docker build -t atlas-tests .
+        run: |
+          IMAGES=(
+            "mcr.microsoft.com/mirror/docker/library/python:3.8-slim"
+            "docker.io/library/python:3.8-slim"
+            "public.ecr.aws/docker/library/python:3.8-slim"
+          )
+          BUILT=false
+          for img in "${IMAGES[@]}"; do
+            echo "Attempting Docker build with base image: $img"
+            if docker build --build-arg BASE_IMAGE="$img" -t atlas-tests .; then
+              BUILT=true
+              break
+            fi
+            echo "Build with $img failed, trying next mirror..."
+          done
+          if [ "$BUILT" != "true" ]; then
+            echo "Failed to build Docker test image from any mirror." >&2
+            exit 1
+          fi
 
-      - name: Verify offline Linux payload
-        run: >
-          docker run --rm --network none atlas-tests
-          python -m PyInstaller --noconfirm --clean appimage.spec
+      - name: Build and smoke-test offline Linux payload
+        run: |
+          docker run --rm --network none atlas-tests sh -c '
+            python -m PyInstaller --noconfirm --clean appimage.spec &&
+            ./dist/Atlas.AppDir/usr/bin/atlas --version &&
+            ./dist/Atlas.AppDir/usr/bin/atlas --cli --list
+          '
 
       - name: Run tests with networking disabled
         run: docker run --rm --network none atlas-tests

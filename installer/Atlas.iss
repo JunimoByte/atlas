@@ -1,8 +1,15 @@
 ; Atlas Installer Script
 
 #define MyAppName "Atlas"
-#define MyAppVersion "1.2"
-#define MyAppPublisher "Michael Dorman"
+
+#ifndef MyAppVersion
+  #define MyAppVersion ExecAndGetFirstLine("python", "-c ""import os, sys; sys.path.insert(0, os.path.abspath('../src')); from atlas.args import VERSION; print(VERSION)""", SourcePath)
+#endif
+#if MyAppVersion == ""
+  #define MyAppVersion "1.2"
+#endif
+
+#define MyAppPublisher "JunimoByte"
 #define MyAppURL "https://junimobyte.github.io/atlas-website/"
 
 ; Select the PyInstaller output and installer architecture from the file that
@@ -43,6 +50,9 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 
 ; Installer icon
 SetupIconFile=..\assets\icons\Icon.ico
+
+; Prompt to close running Atlas before overwriting the executable
+CloseApplications=yes
 
 #if MyAppIs64Bit
 ArchitecturesAllowed=x64compatible

@@ -8,16 +8,19 @@ Provides human-readable size formatting and disk space validation.
 # IMPORTS
 # =============================================================================
 
+import errno
 import logging
 import math
 import os
 import shutil
+import stat
 import time
 from pathlib import Path
 from typing import Tuple, Union
 
+from atlas.backup import filter as backup_filter
 from atlas.backup.archive import get_zip_output_dir
-from atlas.lib.read import load_json
+from atlas.lib.system import is_junction
 
 # =============================================================================
 # LOGGING
@@ -26,23 +29,21 @@ from atlas.lib.read import load_json
 LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
-# JSONS
+# BLACKLIST CONFIGURATION
 # =============================================================================
 
-try:
-    BLACKLIST_JSON = load_json("blacklist.json")
-    SKIP_FOLDERS = {f.lower() for f in BLACKLIST_JSON.get("SKIP_FOLDERS", [])}
-except Exception as error:
-    LOGGER.error("Failed to load blacklist.json: {}".format(error))
-    raise RuntimeError(
-        "Failed to load required blacklist configuration"
-    ) from error
+# Keep module-level SKIP_FOLDERS so unit tests can patch size.SKIP_FOLDERS
+# independently of backup.filter.
+SKIP_FOLDERS = set(backup_filter.SKIP_FOLDERS)
 
 # =============================================================================
 # CONSTANTS
 # =============================================================================
 
 MAX_SCAN_TIME = 300
+SIZE_UNITS = ("B", "KB", "MB", "GB", "TB", "PB")
+BYTES_PER_KIB = 1024
+DISK_SPACE_SAFETY_FACTOR = 1.5
 
 # =============================================================================
 # EXCEPTIONS
@@ -65,9 +66,60 @@ class ScanError(RuntimeError):
     """
 
 
+class _ScanCancelledError(InterruptedError):
+    """Raised internally when a size scan observes cancellation."""
+
+
 # =============================================================================
 # FUNCTIONS
 # =============================================================================
+
+
+def _check_scan_interruption(
+    start_time: float,
+    path_str: Union[str, Path],
+    cancel_callback: Union[None, callable],
+) -> None:
+    """Raise when a size scan has been cancelled or timed out."""
+    if cancel_callback and cancel_callback():
+        raise _ScanCancelledError("Directory size scan cancelled by user")
+
+    if time.monotonic() - start_time > MAX_SCAN_TIME:
+        raise ScanTimeoutError(
+            "Directory scan timed out after {}s: {}".format(
+                MAX_SCAN_TIME, path_str
+            )
+        )
+
+
+def _get_scan_root(path_str: Union[str, Path]) -> Union[Path, None]:
+    """Resolve an existing directory root without hiding I/O failures."""
+    source = Path(path_str)
+    try:
+        root = source.resolve()
+    except (OSError, RuntimeError) as error:
+        LOGGER.debug("Could not resolve scan root %s: %s", source, error)
+        try:
+            root = source.absolute()
+        except OSError as absolute_error:
+            raise ScanError(
+                "Could not resolve directory scan root: {}".format(path_str)
+            ) from absolute_error
+
+    try:
+        root_stat = root.stat()
+    except OSError as error:
+        if error.errno in (errno.ENOENT, errno.ENOTDIR):
+            return None
+        raise ScanError(
+            "Could not inspect directory scan root {}: {}".format(
+                path_str, error
+            )
+        ) from error
+
+    if not stat.S_ISDIR(root_stat.st_mode):
+        return None
+    return root
 
 
 def format_size(bytes_size: Union[int, float]) -> str:
@@ -85,15 +137,14 @@ def format_size(bytes_size: Union[int, float]) -> str:
         if bytes_size < 0 or math.isnan(bytes_size) or math.isinf(bytes_size):
             return "Invalid size"
 
-        units = ["B", "KB", "MB", "GB", "TB", "PB"]
-        for i, unit in enumerate(units):
-            if bytes_size < 1024 or i == len(units) - 1:
+        for i, unit in enumerate(SIZE_UNITS):
+            if bytes_size < BYTES_PER_KIB or i == len(SIZE_UNITS) - 1:
                 if bytes_size.is_integer():
                     return "{} {}".format(int(bytes_size), unit)
                 return "{:.2f}".format(bytes_size).rstrip("0").rstrip(
                     "."
                 ) + " {}".format(unit)
-            bytes_size /= 1024
+            bytes_size /= BYTES_PER_KIB
     except (ValueError, TypeError):
         return "Unknown size"
     return "Unknown size"
@@ -123,46 +174,59 @@ def get_directory_size(  # noqa: C901
     start_time = time.monotonic()
     scan_incomplete = False
 
-    try:
-        root = Path(path_str).resolve()
-    except OSError:
-        root = Path(path_str).absolute()
-
-    if not root.exists() or not root.is_dir():
+    _check_scan_interruption(start_time, path_str, cancel_callback)
+    root = _get_scan_root(path_str)
+    _check_scan_interruption(start_time, path_str, cancel_callback)
+    if root is None:
         return 0
 
     stack = [str(root)]
 
     while stack:
-        if cancel_callback and cancel_callback():
-            raise InterruptedError("Directory size scan cancelled by user")
-
+        _check_scan_interruption(start_time, path_str, cancel_callback)
         current_dir = stack.pop()
-
-        if time.monotonic() - start_time > MAX_SCAN_TIME:
-            raise ScanTimeoutError(
-                "Directory scan timed out after {}s: {}".format(
-                    MAX_SCAN_TIME, path_str
-                )
-            )
 
         try:
             with os.scandir(current_dir) as entries:
                 for entry in entries:
+                    _check_scan_interruption(
+                        start_time, path_str, cancel_callback
+                    )
                     try:
                         if entry.is_dir(follow_symlinks=False):
+                            if is_junction(entry):
+                                LOGGER.debug(
+                                    "Skipping junction in size scan: %s",
+                                    entry.path,
+                                )
+                                continue
                             if entry.name.lower() not in SKIP_FOLDERS:
                                 stack.append(entry.path)
                         elif entry.is_file(follow_symlinks=False):
-                            total += entry.stat(follow_symlinks=False).st_size
+                            if backup_filter.should_skip_filename(entry.name):
+                                continue
+                            file_size = entry.stat(
+                                follow_symlinks=False
+                            ).st_size
+                            if file_size > backup_filter.MAX_FILE_SIZE:
+                                continue
+                            total += file_size
                     except OSError as error:
                         LOGGER.debug(
                             "Error accessing %s: %s", entry.path, error
                         )
                         scan_incomplete = True
+                    finally:
+                        _check_scan_interruption(
+                            start_time, path_str, cancel_callback
+                        )
+        except _ScanCancelledError:
+            raise
         except OSError as error:
             LOGGER.debug("Cannot scan directory %s: %s", current_dir, error)
             scan_incomplete = True
+
+        _check_scan_interruption(start_time, path_str, cancel_callback)
 
     if scan_incomplete:
         raise ScanError(
@@ -203,7 +267,9 @@ def check_disk_space(
         output_dir.mkdir(parents=True, exist_ok=True)
         _, _, free = shutil.disk_usage(output_dir)
 
-        required_space = int(estimated_size_bytes * 1.5)
+        required_space = int(
+            estimated_size_bytes * DISK_SPACE_SAFETY_FACTOR
+        )
         has_sufficient_space = free >= required_space
 
         return has_sufficient_space, format_size(free)

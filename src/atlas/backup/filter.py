@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Generator, List, Optional, Tuple
 
 from atlas.lib.read import load_json
+from atlas.lib.system import is_junction
 
 # =============================================================================
 # LOGGING
@@ -51,6 +52,31 @@ MAX_FILE_SIZE = 25 * 1024**3
 # =============================================================================
 # FUNCTIONS
 # =============================================================================
+
+
+def should_skip_filename(file_name: str) -> bool:
+    """Return True if a filename is excluded by extension, name, or ADS.
+
+    Args:
+        file_name (str): Base filename (not full path) to evaluate.
+
+    Returns:
+        bool: True when the file should be excluded from scanning/sizing.
+
+    """
+    _, file_ext = os.path.splitext(file_name)
+    file_ext = file_ext.lower()
+
+    if file_ext in SKIP_FILE_EXTENSION:
+        return True
+
+    if (
+        file_ext in SKIP_FILE_WITH_EXTENSION
+        and file_name.lower() in SKIP_FILE_WITH_EXTENSION[file_ext]
+    ):
+        return True
+
+    return os.name == "nt" and ":" in file_name
 
 
 def scan_files(  # noqa: C901
@@ -96,24 +122,16 @@ def scan_files(  # noqa: C901
 
                         try:
                             if entry.is_dir(follow_symlinks=False):
+                                if is_junction(entry):
+                                    LOGGER.debug(
+                                        "Skipping junction: %s", entry.path
+                                    )
+                                    continue
                                 if entry.name.lower() not in SKIP_FOLDERS:
                                     stack.append(entry.path)
                             elif entry.is_file(follow_symlinks=False):
                                 file_name = entry.name
-                                _, file_ext = os.path.splitext(file_name)
-                                file_ext = file_ext.lower()
-
-                                if file_ext in SKIP_FILE_EXTENSION:
-                                    continue
-
-                                if (
-                                    file_ext in SKIP_FILE_WITH_EXTENSION
-                                    and file_name.lower()
-                                    in SKIP_FILE_WITH_EXTENSION[file_ext]
-                                ):
-                                    continue
-
-                                if os.name == "nt" and ":" in file_name:
+                                if should_skip_filename(file_name):
                                     continue
 
                                 # Note: A TOCTOU (Time of Check, Time of Use)

@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional, Tuple
 from atlas.compatibility.qt import QtCore, QtGui, QtWidgets
 from atlas.display.controller import Controller, ControllerState
 from atlas.display.controls import (
+    VALID_SIGNALS,
     _get_button,
     configure_button,
     format_elapsed_time,
@@ -35,10 +36,6 @@ LOGGER = logging.getLogger(__name__)
 # CONSTANTS
 # =============================================================================
 
-VALID_SIGNALS: Tuple[str, ...] = (
-    "accepted",
-    "rejected",
-)
 BUTTON_NAMES: Tuple[str, ...] = ("Ok", "Cancel")
 UI_ELEMENTS: Tuple[str, ...] = (
     "progress_bar",
@@ -380,14 +377,8 @@ class Window(QtWidgets.QDialog):
         if cancel_btn:
             cancel_btn.setEnabled(False)
 
-        # Allow the UI to update with "Stopping scan..." before shutting down.
-        # This is safe here because cancel_backup() does not
-        # re-enter the event loop.
-        QtCore.QCoreApplication.processEvents()
-
-        # processEvents() may have delivered the thread-finished signal,
-        # which already transitioned the FSM out of RUNNING.  Only
-        # request cancellation if the pipeline is still active.
+        # cancel_backup() is non-blocking, so return directly to the event
+        # loop to avoid nested processEvents() re-entrancy.
         if self.controller.state == ControllerState.RUNNING:
             self.controller.cancel_backup()
 
@@ -399,15 +390,53 @@ class Window(QtWidgets.QDialog):
         """Handle Escape key or native dialog reject gracefully."""
         if self.controller.state == ControllerState.RUNNING:
             self._handle_cancel_button()
-        else:
-            super().reject()
+            return
+
+        if self.controller.state == ControllerState.CANCELLING:
+            # QDialog.reject() closes a dialog directly rather than sending an
+            # ignorable close event.  Keep Escape from destroying the dialog
+            # while cleanup is waiting for a blocking worker thread.
+            self.interface.time_elapsed.setText(
+                "Waiting for the backup to stop before Atlas can close..."
+            )
+            return
+
+        super().reject()
 
     def closeEvent(self, event: Any) -> None:  # noqa: N802
         """Handle cleanup on close."""
         LOGGER.debug("Window closing")
+        if self.controller.state == ControllerState.RUNNING:
+            try:
+                from atlas.display.popup import show_question
+
+                confirmed = show_question(
+                    title="Atlas",
+                    message="Cancel Backup?",
+                    details=(
+                        "A backup operation is currently in progress.\n\n"
+                        "Do you want to cancel the backup and close Atlas?"
+                    ),
+                )
+                if not confirmed:
+                    event.ignore()
+                    return
+            except Exception:
+                pass
+            self._handle_cancel_button()
+
         if getattr(self, "_progress_anim", None) is not None:
             self._progress_anim.stop()
-        self.controller.cleanup()
+        if not self.controller.cleanup():
+            # A QThread may still be inside a blocking filesystem call even
+            # after cancellation was requested. Keeping the dialog alive is
+            # safer than destroying Qt objects while that thread is running.
+            self.interface.time_elapsed.setText(
+                "Waiting for the backup to stop before Atlas can close..."
+            )
+            LOGGER.warning("Window close deferred until worker stops")
+            event.ignore()
+            return
         LOGGER.debug("Event accepted")
         event.accept()
 

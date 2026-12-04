@@ -2085,6 +2085,28 @@
             }
         ]
     },
+    "Jade Browser": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "Jade/User Data",
+                "Signature": [
+                    "Local State"
+                ]
+            }
+        ]
+    },
+    "JadeVPN Browser": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "JadeVPN/User Data",
+                "Signature": [
+                    "Local State"
+                ]
+            }
+        ]
+    },
     "JioSphere": {
         "Windows": [
             {
@@ -2219,6 +2241,17 @@
                 "Type": "APPDATA",
                 "Path": "fi.skyjake.Lagrange",
                 "Signature": false
+            }
+        ]
+    },
+    "Last Browser": {
+        "Windows": [
+            {
+                "Type": "APPDATA",
+                "Path": "@lastbrowser/desktop",
+                "Signature": [
+                    "Local State"
+                ]
             }
         ]
     },
@@ -2421,6 +2454,17 @@
             }
         ]
     },
+    "Lunar Browser": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "Lunar/User Data",
+                "Signature": [
+                    "Local State"
+                ]
+            }
+        ]
+    },
     "Lunascape Phoebe": {
         "Windows": [
             {
@@ -2520,6 +2564,17 @@
                 "Path": ".mercury",
                 "Signature": [
                     "profiles.ini"
+                ]
+            }
+        ]
+    },
+    "Meridian Browser": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "Meridian Browser/User Data",
+                "Signature": [
+                    "Local State"
                 ]
             }
         ]
@@ -3813,6 +3868,17 @@
             }
         ]
     },
+    "Stedding": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "Stedding/User Data",
+                "Signature": [
+                    "Local State"
+                ]
+            }
+        ]
+    },
     "Strawberry": {
         "Windows": [
             {
@@ -3961,6 +4027,17 @@
             {
                 "Type": "LOCALAPPDATA",
                 "Path": "Taktak/User Data",
+                "Signature": [
+                    "Local State"
+                ]
+            }
+        ]
+    },
+    "Tarn": {
+        "Windows": [
+            {
+                "Type": "LOCALAPPDATA",
+                "Path": "Tarn/Chromium",
                 "Signature": [
                     "Local State"
                 ]
@@ -4557,6 +4634,17 @@
                 "Path": "y8-browser/Partitions/y8new",
                 "Signature": [
                     "Cookies"
+                ]
+            }
+        ]
+    },
+    "Yalqen": {
+        "Windows": [
+            {
+                "Type": "APPDATA",
+                "Path": "yalqen-electron-prototype",
+                "Signature": [
+                    "Local State"
                 ]
             }
         ]

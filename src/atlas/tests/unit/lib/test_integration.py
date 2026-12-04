@@ -9,6 +9,7 @@ Unit tests for integration.py OS folder helpers.
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import List, Optional
 from unittest.mock import MagicMock, patch
@@ -116,7 +117,7 @@ def test_open_folder_missing_folder(
     [
         ("windows", "os.startfile"),
         ("darwin", "subprocess.call"),
-        ("linux", "subprocess.run"),
+        ("linux", "subprocess.Popen"),
     ],
 )
 def test_open_folder_platform_calls(
@@ -136,26 +137,30 @@ def test_open_folder_platform_calls(
                 integration._open_folder_platform(folder)
                 mock_sub.assert_called_once()
                 assert str(folder) in mock_sub.call_args[0][0]
-        else:  # subprocess.run via threading
-            with patch("subprocess.run") as mock_run:
+        else:  # subprocess.Popen via threading
+            mock_proc = MagicMock()
+            mock_proc.wait.return_value = 0
+            with patch("subprocess.Popen", return_value=mock_proc) as mock_p:
                 with patch("threading.Thread") as mock_thread_class:
-                    # Capture the target function passed to Thread
                     mock_thread_instance = MagicMock()
                     mock_thread_class.return_value = mock_thread_instance
 
                     integration._open_folder_platform(folder)
 
-                    # Verify thread was created and started
                     mock_thread_class.assert_called_once()
                     mock_thread_instance.start.assert_called_once()
 
-                    # Extract the target and run it synchronously
                     target = mock_thread_class.call_args[1].get("target")
                     if target:
                         target()
 
-                    mock_run.assert_called_once()
-                    assert str(folder) in mock_run.call_args[0][0]
+                    mock_p.assert_called_once()
+                    assert str(folder) in mock_p.call_args[0][0]
+                    kwargs = mock_p.call_args[1]
+                    assert kwargs["stdin"] == subprocess.DEVNULL
+                    assert kwargs["stdout"] == subprocess.DEVNULL
+                    assert kwargs["stderr"] == subprocess.DEVNULL
+                    assert kwargs["start_new_session"] is True
 
 
 def test_open_folder_handles_exception(
@@ -232,6 +237,30 @@ def test_get_clean_desktop_environment_frozen_removes_python_overrides(
     assert "_MEIPASS2" not in clean
 
 
+def test_get_clean_desktop_environment_restores_orig_and_preserves_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Restore *_ORIG overrides while keeping host DE/NixOS paths intact."""
+    monkeypatch.setenv("XDG_DATA_DIRS", "/tmp/bundle/share:/usr/share")
+    monkeypatch.setenv("XDG_DATA_DIRS_ORIG", "/nix/store/share:/usr/share")
+    monkeypatch.setenv("QT_QPA_PLATFORMTHEME", "kde")
+    monkeypatch.setenv("GTK_PATH", "/tmp/bad_gtk")
+    monkeypatch.setenv("GTK_PATH_ORIG", "/nix/store/gtk")
+    monkeypatch.setenv("QT_PLUGIN_PATH", "/tmp/bad_qt")
+    monkeypatch.setenv("QT_PLUGIN_PATH_ORIG", "/nix/store/qt/plugins")
+    monkeypatch.setenv("GI_TYPELIB_PATH", "/nix/store/girepository")
+
+    clean = integration._get_clean_desktop_environment()
+    assert clean["XDG_DATA_DIRS"] == "/nix/store/share:/usr/share"
+    assert "XDG_DATA_DIRS_ORIG" not in clean
+    assert clean["QT_QPA_PLATFORMTHEME"] == "kde"
+    assert clean["GTK_PATH"] == "/nix/store/gtk"
+    assert "GTK_PATH_ORIG" not in clean
+    assert clean["QT_PLUGIN_PATH"] == "/nix/store/qt/plugins"
+    assert "QT_PLUGIN_PATH_ORIG" not in clean
+    assert clean["GI_TYPELIB_PATH"] == "/nix/store/girepository"
+
+
 def test_is_kde_true(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify _is_kde returns True for KDE sessions."""
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
@@ -255,7 +284,7 @@ def test_is_kde_false(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_get_linux_file_manager_candidates_kde(
     temp_folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify KDE candidates include dolphin and kde-open tools."""
+    """Verify KDE candidates prioritize dispatchers ahead of binaries."""
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
     monkeypatch.delenv("KDE_SESSION_VERSION", raising=False)
     candidates = integration._get_linux_file_manager_candidates(temp_folder)
@@ -264,6 +293,8 @@ def test_get_linux_file_manager_candidates_kde(
     assert "dolphin" in exes
     assert "kde-open6" in exes
     assert "kioclient6" in exes
+    assert exes.index("kde-open6") < exes.index("dolphin")
+    assert exes.index("kioclient6") < exes.index("dolphin")
 
 
 def test_get_linux_file_manager_candidates_non_kde(
@@ -277,6 +308,7 @@ def test_get_linux_file_manager_candidates_non_kde(
     assert exes[0] == "xdg-open"
     assert "nautilus" in exes
     assert "gio" in exes
+    assert "exo-open" in exes
 
 
 def test_run_linux_open_kde_fallback(
@@ -293,33 +325,23 @@ def test_run_linux_open_kde_fallback(
         return None
 
     monkeypatch.setattr("shutil.which", fake_which)
-
-    fail_process = subprocess.CompletedProcess(
-        args=["xdg-open", str(temp_folder)],
-        returncode=2,
-        stdout="",
-        stderr="Failed to launch",
-    )
-    success_process = subprocess.CompletedProcess(
-        args=["dolphin", str(temp_folder)],
-        returncode=0,
-        stdout="",
-        stderr="",
-    )
+    monkeypatch.setattr(integration, "DIRECT_LAUNCH_GRACE_SECONDS", 0.0)
 
     calls = []
 
-    def fake_run(
-        cmd: List[str], **kwargs: object
-    ) -> subprocess.CompletedProcess:
+    def fake_popen(cmd: List[str], **kwargs: object) -> MagicMock:
         calls.append(cmd)
+        proc = MagicMock()
         if cmd[0] == "xdg-open":
-            return fail_process
-        if cmd[0] == "dolphin":
-            return success_process
-        return fail_process
+            proc.wait.return_value = 2
+        elif cmd[0] == "dolphin":
+            proc.poll.return_value = 0
+        else:
+            proc.wait.return_value = 1
+            proc.poll.return_value = 1
+        return proc
 
-    monkeypatch.setattr("subprocess.run", fake_run)
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
 
     result = integration._run_linux_open(temp_folder)
     assert result is True
@@ -333,15 +355,10 @@ def test_run_linux_open_all_fail(
 ) -> None:
     """Verify _run_linux_open returns False when all candidates fail."""
     monkeypatch.setattr("shutil.which", lambda *args, **kwargs: None)
-    fail_process = subprocess.CompletedProcess(
-        args=["xdg-open", str(temp_folder)],
-        returncode=1,
-        stdout="",
-        stderr="Error",
-    )
-    monkeypatch.setattr(
-        "subprocess.run", lambda *args, **kwargs: fail_process
-    )
+    fail_proc = MagicMock()
+    fail_proc.wait.return_value = 1
+    fail_proc.poll.return_value = 1
+    monkeypatch.setattr("subprocess.Popen", lambda *args, **kwargs: fail_proc)
 
     result = integration._run_linux_open(temp_folder)
     assert result is False
@@ -400,26 +417,115 @@ def test_run_linux_open_timeout_fallback(
         return None
 
     monkeypatch.setattr("shutil.which", fake_which)
+    monkeypatch.setattr(integration, "DIRECT_LAUNCH_GRACE_SECONDS", 0.0)
 
     calls = []
+    xdg_proc = MagicMock()
+    xdg_proc.wait.side_effect = [
+        subprocess.TimeoutExpired(cmd=["xdg-open"], timeout=3),
+        0,
+    ]
+    dolphin_proc = MagicMock()
+    dolphin_proc.poll.return_value = 0
 
-    def fake_run(
-        cmd: List[str], **kwargs: object
-    ) -> subprocess.CompletedProcess:
+    def fake_popen(cmd: List[str], **kwargs: object) -> MagicMock:
         calls.append(cmd)
         if cmd[0] == "xdg-open":
-            raise subprocess.TimeoutExpired(cmd=cmd, timeout=3)
-        return subprocess.CompletedProcess(
-            args=cmd, returncode=0, stdout="", stderr=""
-        )
+            return xdg_proc
+        return dolphin_proc
 
-    monkeypatch.setattr("subprocess.run", fake_run)
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
 
     result = integration._run_linux_open(temp_folder)
     assert result is True
     assert len(calls) == 2
     assert calls[0][0] == "xdg-open"
     assert calls[1][0] == "dolphin"
+    xdg_proc.terminate.assert_called_once()
+
+
+def test_run_linux_open_keeps_foreground_file_manager_alive(
+    temp_folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Foreground file managers stay open and are reaped asynchronously."""
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "Sway")
+
+    monkeypatch.setattr(
+        "shutil.which",
+        lambda cmd, path=None: (
+            "/usr/bin/pcmanfm" if cmd == "pcmanfm" else None
+        ),
+    )
+    monkeypatch.setattr(integration, "DIRECT_LAUNCH_GRACE_SECONDS", 0.01)
+    monkeypatch.setattr(integration, "_DIRECT_POLL_INTERVAL", 0.005)
+
+    xdg_proc = MagicMock()
+    xdg_proc.wait.return_value = 1
+
+    fm_proc = MagicMock()
+    fm_proc.poll.return_value = None
+
+    def fake_popen(cmd: List[str], **kwargs: object) -> MagicMock:
+        return xdg_proc if cmd[0] == "xdg-open" else fm_proc
+
+    reaper_threads = []
+    mock_thread_instance = MagicMock()
+
+    def fake_thread(*args: object, **kwargs: object) -> MagicMock:
+        reaper_threads.append(kwargs)
+        return mock_thread_instance
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    monkeypatch.setattr("threading.Thread", fake_thread)
+
+    result = integration._run_linux_open(temp_folder)
+    assert result is True
+    fm_proc.terminate.assert_not_called()
+    fm_proc.kill.assert_not_called()
+    assert len(reaper_threads) == 1
+    assert reaper_threads[0]["target"] is integration._reap_process
+    assert reaper_threads[0]["args"] == (fm_proc,)
+    assert reaper_threads[0]["daemon"] is True
+    mock_thread_instance.start.assert_called_once()
+
+
+def test_run_linux_open_foreground_crash_falls_back(
+    temp_folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Immediate non-zero exit in a GUI opener advances to next candidate."""
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
+
+    def fake_which(
+        cmd: str, path: Optional[str] = None
+    ) -> Optional[str]:
+        if cmd in ("dolphin", "thunar"):
+            return f"/usr/bin/{cmd}"
+        return None
+
+    monkeypatch.setattr("shutil.which", fake_which)
+    monkeypatch.setattr(integration, "DIRECT_LAUNCH_GRACE_SECONDS", 0.01)
+    monkeypatch.setattr(integration, "_DIRECT_POLL_INTERVAL", 0.005)
+
+    calls = []
+
+    def fake_popen(cmd: List[str], **kwargs: object) -> MagicMock:
+        calls.append(cmd[0])
+        proc = MagicMock()
+        if cmd[0] == "xdg-open":
+            proc.wait.return_value = 3
+        elif cmd[0] == "dolphin":
+            proc.poll.return_value = 1
+        elif cmd[0] == "thunar":
+            proc.poll.return_value = None
+        return proc
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    with patch("threading.Thread") as mock_thread:
+        result = integration._run_linux_open(temp_folder)
+
+    assert result is True
+    assert calls == ["xdg-open", "dolphin", "thunar"]
+    mock_thread.assert_called_once()
 
 
 def test_build_terminal_command() -> None:
@@ -463,6 +569,43 @@ def test_get_terminal_file_manager_candidates(
     assert candidates[0] == ["foot", "ranger", "/test/path"]
 
 
+def test_get_terminal_candidates_skips_foot_on_x11_and_uses_xdg_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Skip Wayland-only foot on X11, honor xdg-terminal-exec and $TERMINAL."""
+    available = {"xdg-terminal-exec", "st", "foot", "alacritty", "xterm", "mc"}
+
+    def fake_which(
+        cmd: str, path: Optional[str] = None
+    ) -> Optional[str]:
+        return f"/usr/bin/{cmd}" if cmd in available else None
+
+    monkeypatch.setattr("shutil.which", fake_which)
+    candidates = integration._get_terminal_file_manager_candidates(
+        "/test/path",
+        env={"PATH": "/usr/bin", "DISPLAY": ":0", "TERMINAL": "st"},
+    )
+    assert candidates == [
+        ["xdg-terminal-exec", "mc", "/test/path"],
+        ["st", "-e", "mc", "/test/path"],
+        ["alacritty", "-e", "mc", "/test/path"],
+        ["xterm", "-e", "mc", "/test/path"],
+    ]
+
+    # When $TERMINAL itself points to xdg-terminal-exec, do not emit -e twice.
+    dup_candidates = integration._get_terminal_file_manager_candidates(
+        "/test/path",
+        env={
+            "PATH": "/usr/bin",
+            "DISPLAY": ":0",
+            "TERMINAL": "xdg-terminal-exec",
+        },
+    )
+    assert ["xdg-terminal-exec", "-e", "mc", "/test/path"] not in (
+        dup_candidates
+    )
+
+
 def test_dispatch_open_folder_warning(
     temp_folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -477,6 +620,37 @@ def test_dispatch_open_folder_warning(
     app = QtWidgets.QApplication.instance()
     if app:
         app.processEvents()
+    mock_failed.assert_called_once_with(temp_folder)
+
+
+def test_dispatch_open_folder_warning_from_daemon_thread(
+    temp_folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify daemon failures are queued to the existing Qt UI thread."""
+    from atlas.compatibility.qt import QtWidgets
+
+    app = QtWidgets.QApplication.instance()
+    if app is None:
+        app = QtWidgets.QApplication(sys.argv[:1])
+
+    mock_failed = MagicMock()
+    monkeypatch.setattr(
+        "atlas.lib.integration._show_open_folder_failed", mock_failed
+    )
+    monkeypatch.setattr(
+        integration, "_OPEN_FOLDER_WARNING_DISPATCHER", None
+    )
+    assert integration._get_open_folder_warning_dispatcher() is not None
+
+    worker = threading.Thread(
+        target=integration._dispatch_open_folder_warning,
+        args=(temp_folder,),
+        daemon=True,
+    )
+    worker.start()
+    worker.join()
+    app.processEvents()
+
     mock_failed.assert_called_once_with(temp_folder)
 
 

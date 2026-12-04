@@ -29,8 +29,8 @@ class Worker(QtCore.QObject):
     """Qt adapter that runs the backup pipeline on a background thread.
 
     Wires pyqtSignals as plain-Python callbacks into the Qt-free
-    Pipeline.  The GUI path uses this class via QThread.  CI and
-    headless callers use atlas.backup.runner directly.
+    ``Pipeline`` inside a ``QThread``. CLI and headless callers invoke
+    ``Pipeline`` directly without needing Qt.
     """
 
     progress = QtCore.pyqtSignal(int, int)

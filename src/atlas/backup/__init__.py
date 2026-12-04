@@ -3,6 +3,8 @@
 Browser profile backup and compression management.
 """
 
+from typing import Any
+
 from .archive import (
     ZIP_OUTPUT_DIR,
     compress,
@@ -17,7 +19,6 @@ from .size import (
     format_size,
     get_directory_size,
 )
-from .worker import Worker
 
 __all__ = [
     "Worker",
@@ -33,3 +34,13 @@ __all__ = [
     "get_zip_output_dir",
     "set_zip_output_dir",
 ]
+
+
+# Do NOT convert to a top-level import: headless --cli runs without PyQt.
+def __getattr__(name: str) -> Any:
+    """Lazily expose Worker so headless CLI imports never pull in Qt."""
+    if name == "Worker":
+        from .worker import Worker
+
+        return Worker
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

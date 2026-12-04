@@ -2,20 +2,9 @@ name: Build Solaris Release
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - alpha
-      - beta
-      - main
-    tags:
-      - 'v*'
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'configs/**'
-      - 'main.spec'
-      - 'pyproject.toml'
-      - '.github/workflows/build_solaris.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build-solaris:
@@ -25,7 +14,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build in Solaris 11 VM
         uses: vmactions/solaris-vm@v1
@@ -56,18 +45,22 @@ jobs:
             fi
             chmod +x dist/Atlas-x86_64-Portable
 
-            # 3. Stage the portable release bundle
+            # 3. Smoke-test the compiled binary on Solaris
+            ./dist/Atlas-x86_64-Portable --version
+            ./dist/Atlas-x86_64-Portable --cli --list
+
+            # 4. Stage the portable release bundle
             rm -rf dist/Solaris_Release
             mkdir -p dist/Solaris_Release
             cp -p dist/Atlas-x86_64-Portable dist/Solaris_Release/
             cp -p assets/icons/Icon.svg dist/Solaris_Release/
 
-            # 4. Package as tar archive
+            # 5. Package as tar archive
             cd dist
             tar -cvf Atlas-Solaris11-x86_64.tar Solaris_Release/
 
       - name: Upload Solaris Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Atlas-Solaris11-x86_64
           path: dist/Atlas-Solaris11-x86_64.tar

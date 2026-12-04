@@ -3,25 +3,11 @@ name: Build Linux Release
 on:
   workflow_dispatch:
   push:
-    branches:
-      - alpha
-      - beta
-      - main
     tags:
       - 'v*'
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'configs/**'
-      - 'installer/appimage/**'
-      - 'installer/debian/**'
-      - 'scripts/build_appimage.sh'
-      - 'scripts/build_deb.sh'
-      - 'scripts/build_flatpak.sh'
-      - 'installer/flatpak/**'
-      - 'appimage.spec'
-      - 'pyproject.toml'
-      - '.github/workflows/build_linux.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build-linux:
@@ -31,14 +17,28 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build AppImage and DEB in Ubuntu 20.04
         run: |
-          IMAGE="public.ecr.aws/ubuntu/ubuntu:20.04"
-          for i in 1 2 3; do
-            docker pull "$IMAGE" && break || sleep 5
+          IMAGES=(
+            "mcr.microsoft.com/mirror/docker/library/ubuntu:20.04"
+            "docker.io/library/ubuntu:20.04"
+            "public.ecr.aws/ubuntu/ubuntu:20.04"
+          )
+          IMAGE=""
+          for img in "${IMAGES[@]}"; do
+            echo "Attempting to pull base image: $img"
+            if docker pull "$img"; then
+              IMAGE="$img"
+              break
+            fi
+            echo "Failed to pull $img, trying next mirror..."
           done
+          if [ -z "$IMAGE" ]; then
+            echo "Failed to pull Ubuntu 20.04 from any mirror." >&2
+            exit 1
+          fi
           docker run --rm \
             -v "$PWD:/workspace" \
             -w /workspace \
@@ -126,16 +126,31 @@ jobs:
                 desktop-file-utils
               ldconfig
 
-              # 2. Setup dev environment (matches VM build)
+              # 2. Setup dev environment (matches VM build) and ensure PyQt6
+              # is installed for Qt 6 bundling while preserving glibc 2.31.
               source scripts/setup_dev.sh
+              python -m pip install "PyQt6>=6.0,<6.8"
 
-              # 3. AppImage packaging tool
-              TOOL_BASE="https://github.com/AppImage/appimagetool/releases"
-              TOOL_FILE="appimagetool-x86_64.AppImage"
-              curl -fsSL --retry 3 --retry-delay 2 \
-                -o /usr/local/bin/appimagetool \
-                "${TOOL_BASE}/download/continuous/${TOOL_FILE}"
-              chmod +x /usr/local/bin/appimagetool
+              # 3. AppImage packaging tool with multi-release fallback
+              APPIMAGETOOL_URLS=(
+                "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+                "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+                "https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage"
+              )
+              TOOL_DOWNLOADED=false
+              for tool_url in "${APPIMAGETOOL_URLS[@]}"; do
+                echo "Attempting appimagetool download from: $tool_url"
+                if curl -fsSL --retry 2 --retry-delay 1 -o /usr/local/bin/appimagetool "$tool_url"; then
+                  chmod +x /usr/local/bin/appimagetool
+                  TOOL_DOWNLOADED=true
+                  break
+                fi
+                echo "Download failed, trying next release mirror..."
+              done
+              if [ "$TOOL_DOWNLOADED" = false ]; then
+                echo "Failed to download appimagetool from any mirror." >&2
+                exit 1
+              fi
 
               # 4. Build AppImage & Debian package inside venv
               bash scripts/build_appimage.sh
@@ -148,7 +163,7 @@ jobs:
             '
 
       - name: Upload Linux Release Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Atlas-Linux-x86_64
           path: |
@@ -167,7 +182,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
@@ -179,7 +194,7 @@ jobs:
           run-tests: false
 
       - name: Upload Flatpak Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Atlas-Linux-Flatpak
           path: Atlas-x86_64.flatpak
