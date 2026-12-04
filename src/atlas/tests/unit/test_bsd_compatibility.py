@@ -169,13 +169,162 @@ def test_bsd_qt_backend_preserves_user_override() -> None:
         assert os.environ.get("QT_QPA_PLATFORM") == "wayland"
 
 
-def test_linux_qt_backend_defaults_to_xcb_on_wayland() -> None:
-    """Linux keeps xcb default on Wayland unless overridden via env var."""
+def test_bsd_qt_backend_defaults_to_xcb_with_xwayland() -> None:
+    """Verify non-Linux POSIX desktops keep xcb when XWayland exists."""
+    env = {"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}
+    with patch("sys.platform", "freebsd14"), patch.dict(
+        os.environ, env, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+
+
+def test_linux_qt_backend_uses_xcb_on_x11() -> None:
+    """Verify X11-only Linux sessions default to xcb."""
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, {"DISPLAY": ":0"}, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+
+
+def test_linux_qt_backend_allows_pure_wayland() -> None:
+    """Verify pure Wayland sessions without DISPLAY avoid forcing xcb."""
     with patch("sys.platform", "linux"), patch.dict(
         os.environ, {"WAYLAND_DISPLAY": "wayland-0"}, clear=True
     ):
         qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+
+
+def test_linux_flatpak_kde_uses_wayland_and_kde_theme() -> None:
+    """Verify Flatpak KDE sets kde platformtheme and avoids xcb crash."""
+    env = {
+        "FLATPAK_ID": "io.github.junimobyte.Atlas",
+        "WAYLAND_DISPLAY": "wayland-0",
+        "XDG_CURRENT_DESKTOP": "KDE",
+    }
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, env, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+        assert os.environ.get("QT_QPA_PLATFORMTHEME") == "kde"
+
+
+def test_linux_flatpak_preserves_explicit_platformtheme() -> None:
+    """Verify explicit QT_QPA_PLATFORMTHEME is preserved inside Flatpak."""
+    env = {
+        "FLATPAK_ID": "io.github.junimobyte.Atlas",
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "KDE",
+        "QT_QPA_PLATFORMTHEME": "qt6ct",
+    }
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, env, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+        assert os.environ.get("QT_QPA_PLATFORMTHEME") == "qt6ct"
+
+
+def test_linux_flatpak_non_kde_leaves_platformtheme_unset() -> None:
+    """Verify Flatpak on non-KDE desktops leaves platformtheme unset."""
+    env = {
+        "FLATPAK_ID": "io.github.junimobyte.Atlas",
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "GNOME",
+    }
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, env, clear=True
+    ):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+        assert os.environ.get("QT_QPA_PLATFORMTHEME") is None
+
+
+def test_linux_qt_backend_keeps_xcb_for_tiling_wm() -> None:
+    """Verify tiling WMs with XWayland preserve the xcb default."""
+    env = {
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "Hyprland",
+    }
+    with patch("sys.platform", "linux"), patch(
+        "atlas.lib.system.read_os_release",
+        return_value={"ID": "arch"},
+    ), patch.dict(os.environ, env, clear=True):
+        qt._configure_linux_environment()
         assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+
+
+@pytest.mark.parametrize(
+    "os_release",
+    [
+        {"ID": "ubuntu", "VERSION_ID": "20.04"},
+        {"ID": "ubuntu", "VERSION_ID": "22.04"},
+        {"ID": "linuxmint", "UBUNTU_CODENAME": "jammy", "VERSION_ID": "21.3"},
+        {"ID": "debian", "VERSION_ID": "12"},
+        {"ID": "fedora", "VERSION_ID": "39"},
+    ],
+)
+def test_linux_qt_backend_keeps_xcb_on_legacy_distros(
+    os_release: dict,
+) -> None:
+    """Verify older Linux distros keep xcb on XWayland sessions."""
+    env = {
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "ubuntu:GNOME",
+    }
+    with patch("sys.platform", "linux"), patch(
+        "atlas.lib.system.read_os_release", return_value=os_release
+    ), patch.dict(os.environ, env, clear=True):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+
+
+@pytest.mark.parametrize(
+    "os_release",
+    [
+        {"ID": "cachyos"},
+        {"ID": "ubuntu", "VERSION_ID": "24.04"},
+        {"ID": "ubuntu", "VERSION_ID": "26.04"},
+        {"ID": "debian", "VERSION_ID": "13"},
+        {"ID": "fedora", "VERSION_ID": "41"},
+    ],
+)
+def test_linux_qt_backend_allows_wayland_on_modern_distros(
+    os_release: dict,
+) -> None:
+    """Verify modern non-tiling Wayland distros do not force xcb."""
+    env = {
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "KDE",
+    }
+    with patch("sys.platform", "linux"), patch(
+        "atlas.lib.system.read_os_release", return_value=os_release
+    ), patch.dict(os.environ, env, clear=True):
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+
+
+def test_read_os_release_parses_and_handles_missing(tmp_path: Path) -> None:
+    """Verify os-release parser handles quoted entries and missing paths."""
+    release_file = tmp_path / "os-release"
+    release_file.write_text(
+        '# comment\nID=ubuntu\nVERSION_ID="22.04"\nUBUNTU_CODENAME=jammy\n',
+        encoding="utf-8",
+    )
+    assert system.read_os_release(str(release_file)) == {
+        "ID": "ubuntu",
+        "VERSION_ID": "22.04",
+        "UBUNTU_CODENAME": "jammy",
+    }
+    assert system.read_os_release(str(tmp_path / "missing")) == {}
 
 
 # =============================================================================

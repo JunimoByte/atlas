@@ -1,79 +1,73 @@
-# 14. Linux & POSIX Qt Platform Default: Force XCB Until Next Major Release
+# 14. Linux & POSIX Qt Platform Default: Selective XCB with Modern Wayland Support
 
-Date: 2026-12-02
+Date: 2026-12-04
 
 ## Status
 
-Accepted (Intentional Trade-Off — Planned Removal: 2029–2030 Major Release)
+Accepted (Revised 2026-12-04 — Sunset Planned: 2029–2030 Major Release)
 
 ## Context
 
 Atlas targets a broad Linux and POSIX compatibility matrix, including older
-Ubuntu releases (notably the Ubuntu 20.04 build baseline), AppImage/Flatpak
-bundles, BSDs, Solaris, and tiling window managers. On these environments,
-allowing Qt (`PyQt5` and `PyQt6`) to auto-select the native `wayland` QPA
-plugin on startup causes inconsistent GTK/desktop theming, broken icon/style
-integration, and window decoration glitches on older Ubuntu/desktop stacks.
+Ubuntu releases (notably the Ubuntu 20.04/22.04 baselines), AppImage/Flatpak
+bundles, BSDs, Solaris, and tiling window managers. Allowing Qt (`PyQt5` and
+`PyQt6`) to auto-select the native `wayland` QPA plugin unconditionally on older
+distributions causes inconsistent GTK/desktop theming and window decoration
+glitches, while tiling window managers benefit from consistent X11/XWayland
+window handling.
 
-Conversely, Qt's `xcb` backend provides uniform widget styling, predictable
-window flags, and consistent native theming across X11 and XWayland sessions,
-while `scripts/setup_dev.sh` and the Linux build workflows retain XCB library
-compatibility and `appimage.spec` / `main.spec` still bundle Wayland plugins
-for explicit opt-in use.
+However, forcing `QT_QPA_PLATFORM="xcb"` unconditionally breaks environments
+where `DISPLAY` is absent while `WAYLAND_DISPLAY` is set—most notably Flatpak's
+`--socket=fallback-x11` on Wayland hosts (which omits `DISPLAY`, causing a fatal
+`qt.qpa.xcb: could not connect to display` startup failure) and pure-Wayland
+compositors without XWayland. Additionally, inside Flatpak KDE Plasma sessions,
+`QT_QPA_PLATFORMTHEME` is unset and sandboxed `$XDG_CONFIG_HOME` hides
+`kdeglobals`, preventing Breeze/Plasma theme inheritance.
 
 ## Decision
 
-Unconditionally default `QT_QPA_PLATFORM` to `"xcb"` on Linux and Unix-like
-platforms (`linux`, `freebsd`, `openbsd`, `netbsd`, `dragonfly`, `sunos`) inside
-`_configure_linux_environment()` in `src/atlas/compatibility/qt.py` whenever
-`QT_QPA_PLATFORM` is unset—including sessions where `WAYLAND_DISPLAY` is set
-without `DISPLAY`.
+Select `"xcb"` selectively in `_configure_linux_environment()` inside
+`src/atlas/compatibility/qt.py` (using shared POSIX/distro detection helpers in
+`src/atlas/lib/system.py`) instead of unconditionally forcing it:
 
-Key boundaries of this rule:
-
-1. **Intentional Overriding Rule:** `_configure_linux_environment()` must
-   continue setting `os.environ["QT_QPA_PLATFORM"] = "xcb"` whenever
-   `QT_QPA_PLATFORM` is empty or unset, **without** branching out early on
-   `WAYLAND_DISPLAY`.
-2. **Explicit User/CI Precedence:** Any caller, launcher, test runner, or
-   user setting `QT_QPA_PLATFORM` explicitly (for example
-   `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=offscreen`) takes full
-   precedence and is never overwritten.
-3. **Regression Protection:** `src/atlas/compatibility/qt.py` documents this
-   trade-off inline, and `src/atlas/tests/unit/test_bsd_compatibility.py`
-   enforces that Wayland environments still default to `"xcb"` unless
-   explicitly overridden.
-
-## Rationale & Rejected Alternative
-
-Auto-detecting pure-Wayland sessions (skipping `"xcb"` whenever
-`WAYLAND_DISPLAY` is set and `DISPLAY` is unset) was explicitly evaluated and
-rejected for the current major release line:
-
-- **Primary Priority:** Preserving reliable native/GTK theming across older
-  Ubuntu installations takes precedence over automatic Wayland fallback until
-  those legacy Ubuntu targets age out of support.
-- **Controlled Escape Hatch:** Environments without X11/XWayland can still opt
-  into native Wayland at launch time via `QT_QPA_PLATFORM=wayland` without
-  degrading default theming for everyone else.
+1. **Preserve User/CI Overrides:** If `QT_QPA_PLATFORM` is already set, leave
+   it untouched.
+2. **Flatpak KDE Theme Inheritance:** Inside Flatpak (`FLATPAK_ID`) on KDE
+   Plasma sessions, default `QT_QPA_PLATFORMTHEME` to `"kde"` unless already set,
+   paired with `--filesystem=xdg-config/kdeglobals:ro` in
+   `installer/flatpak/io.github.junimobyte.Atlas.yml`.
+3. **Allow Native Wayland Where Safe:** Leave `QT_QPA_PLATFORM` unset (so Qt
+   selects native `wayland`) when:
+   - `WAYLAND_DISPLAY` is set without `DISPLAY` (pure Wayland or Flatpak
+     `fallback-x11` on Wayland),
+   - running inside Flatpak (`org.kde.Platform` 6.8 runtime), or
+   - running on a modern non-tiling Linux desktop outside Flatpak (such as
+     Arch/CachyOS, Ubuntu 24.04+, Debian 13+, Fedora 40+, Linux Mint 22+, or
+     openSUSE Tumbleweed).
+4. **Retain `xcb` for Compatibility Baselines:** Default `QT_QPA_PLATFORM` to
+   `"xcb"` on X11-only and headless sessions (neither display set), non-Linux
+   POSIX systems (BSD/Solaris with XWayland), tiling window managers (when
+   `DISPLAY` is present), and older Linux releases (`ubuntu < 24`, `pop < 24`,
+   `linuxmint < 22`, `debian < 13`, `fedora < 40`, `rhel`/`centos`/`rocky`/
+   `almalinux < 10`, `opensuse-leap < 16`, or `bionic`/`focal`/`jammy`
+   `UBUNTU_CODENAME` derivatives).
 
 ## Sunset Plan
 
-- **Revisit Window:** Remove the unconditional `"xcb"` assignment in the next
-  major release cycle (**2029 or 2030 build**), once older Ubuntu releases are
-  no longer within the project's compatibility baseline and Qt6 Wayland
-  theming is uniform across all supported distributions.
-- Until that major release, future audits and cleanups should treat this
-  check as **essential, intentional compatibility policy**—not dead or
-  over-engineered code.
+- **Revisit Window:** Remove the legacy-distro `"xcb"` fallback in the
+  **2029 or 2030 major release**, once older Ubuntu/Debian/RHEL releases age
+  out of Atlas's support matrix and Qt Wayland behavior is uniform everywhere.
 
 ## Consequences
 
-- **Positive:** Consistent GTK/system theming, window decorations, and dialog
-  behavior across older Ubuntu releases, X11, XWayland, and tiling WMs.
-- **Negative / Accepted Trade-Off:** Pure-Wayland systems without XWayland
-  (or Flatpak sessions lacking `--socket=fallback-x11`) require setting
-  `QT_QPA_PLATFORM=wayland` explicitly until the 2029/2030 removal milestone.
+- **Positive:** Preserves X11/XWayland theming and tiling WM consistency on
+  older distributions and BSDs, while fixing Flatpak startup and enabling native
+  Wayland + KDE Breeze inheritance on modern Wayland systems.
+- **Negative / Accepted Trade-Off:** Version-based legacy detection assumes
+  distros follow standard `/etc/os-release` keys (`ID`, `VERSION_ID`, or
+  `UBUNTU_CODENAME`); uncommon legacy derivatives still have the
+  `QT_QPA_PLATFORM=xcb` override.
 - **Maintenance:** Automated unit tests in
   [`test_bsd_compatibility.py`](../../src/atlas/tests/unit/test_bsd_compatibility.py)
-  prevent accidental removal before the target major release.
+  cover BSD, X11, pure-Wayland, Flatpak KDE, tiling WM, legacy Ubuntu, and
+  modern Wayland behavior.

@@ -25,6 +25,10 @@ from typing import Dict, List, Optional, Set
 from atlas.backup import archive as Archive  # noqa: N812
 from atlas.compatibility.qt import QtCore, QtWidgets
 from atlas.display.popup import show_warning
+from atlas.lib.system import is_kde_session as _is_kde
+from atlas.lib.system import (  # noqa: F401
+    is_tiling_window_manager as _is_tiling_window_manager,
+)
 
 # =============================================================================
 # LOGGING
@@ -91,50 +95,6 @@ def _get_open_folder_warning_dispatcher(
     except Exception as exc:
         LOGGER.debug("Could not initialize folder warning dispatcher: %s", exc)
         return None
-
-
-# =============================================================================
-# DESKTOP ENVIRONMENT DETECTION
-# =============================================================================
-
-_TILING_WINDOW_MANAGERS: Set[str] = {
-    "amethyst", "awesome", "berry", "bspwm", "cage", "dwl", "dwm",
-    "exwm", "herbstluftwm", "hyprland", "i3", "leftwm", "lspwm",
-    "niri", "notched", "qtile", "ratpoison", "river", "spectrwm",
-    "stumpwm", "sway", "wingo", "worm", "xmonad",
-}
-
-_LINUX_SESSION_VARIABLES = (
-    "XDG_CURRENT_DESKTOP",
-    "XDG_SESSION_DESKTOP",
-    "DESKTOP_SESSION",
-)
-
-
-def _is_tiling_window_manager() -> bool:
-    """Return True if the current Linux session is a known tiling WM."""
-    if not sys.platform.startswith(
-        ("linux", "freebsd", "openbsd", "netbsd", "dragonfly", "sunos")
-    ):
-        return False
-    if "SWAYSOCK" in os.environ:
-        return True
-    session = " ".join(
-        os.environ.get(v, "").lower() for v in _LINUX_SESSION_VARIABLES
-    )
-    return any(wm in session for wm in _TILING_WINDOW_MANAGERS)
-
-
-def _is_kde() -> bool:
-    """Return True if the current desktop environment is KDE Plasma."""
-    desktop = ":".join(
-        os.environ.get(v, "") for v in _LINUX_SESSION_VARIABLES
-    ).lower()
-    return (
-        "kde" in desktop
-        or "plasma" in desktop
-        or "KDE_SESSION_VERSION" in os.environ
-    )
 
 
 # =============================================================================

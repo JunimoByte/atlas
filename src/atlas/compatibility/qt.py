@@ -21,6 +21,14 @@ import logging
 import os
 import sys
 
+from atlas.lib.system import (
+    is_flatpak,
+    is_kde_session,
+    is_legacy_linux_distro,
+    is_posix_desktop,
+    is_tiling_window_manager,
+)
+
 # =============================================================================
 # LOGGING
 # =============================================================================
@@ -49,9 +57,7 @@ def _configure_frozen_linux_environment() -> None:
     development runs are unaffected.
 
     """
-    if not sys.platform.startswith(
-        ("linux", "freebsd", "openbsd", "netbsd", "dragonfly", "sunos")
-    ):
+    if not is_posix_desktop():
         return
     if not getattr(sys, "frozen", False):
         return
@@ -68,24 +74,53 @@ def _configure_frozen_linux_environment() -> None:
         )
 
 
-def _configure_linux_environment() -> None:
-    """Use XCB unless the user explicitly selects another Qt backend.
+def _should_use_xcb_default() -> bool:
+    """Return True when XCB should be selected as the default Qt backend.
 
-    Forcing ``xcb`` unconditionally is an intentional trade-off until
-    the next major release (planned removal in a 2029 or 2030 build):
-    it preserves native theming on older Ubuntu versions alongside
-    consistent X11/XWayland tiling WM behavior. ``QT_QPA_PLATFORM``
-    always takes precedence when set.
+    Keeps X11/XWayland (``xcb``) for X11-only and headless sessions,
+    non-Linux POSIX systems, tiling window managers, and older Linux
+    distributions where native Qt Wayland theming is inconsistent. Allows
+    native Wayland on modern non-tiling Wayland desktops, pure-Wayland
+    sessions without ``DISPLAY``, and inside Flatpak sandboxes.
     """
-    if not sys.platform.startswith(
-        ("linux", "freebsd", "openbsd", "netbsd", "dragonfly", "sunos")
-    ) or os.environ.get("QT_QPA_PLATFORM"):
+    wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
+    x11_display = bool(os.environ.get("DISPLAY"))
+    if not wayland_display:
+        return True
+    if not x11_display or is_flatpak():
+        return False
+    if not sys.platform.startswith("linux"):
+        return True
+    return is_tiling_window_manager() or is_legacy_linux_distro()
+
+
+def _configure_linux_environment() -> None:
+    """Configure Qt platform and desktop theme defaults on POSIX systems.
+
+    Preserves explicit ``QT_QPA_PLATFORM`` and ``QT_QPA_PLATFORMTHEME``
+    overrides. Inside Flatpak KDE sessions, defaults
+    ``QT_QPA_PLATFORMTHEME`` to ``kde`` so the sandbox inherits Plasma
+    colors and widget styles.
+    """
+    if not is_posix_desktop():
         return
 
-    # Intentional trade-off to preserve theming on older Ubuntu versions
-    # until the next major release; planned for removal in a 2029/2030 build.
-    os.environ["QT_QPA_PLATFORM"] = "xcb"
-    LOGGER.debug("QT_QPA_PLATFORM set to 'xcb' for Linux.")
+    if (
+        is_flatpak()
+        and is_kde_session()
+        and not os.environ.get("QT_QPA_PLATFORMTHEME")
+    ):
+        os.environ["QT_QPA_PLATFORMTHEME"] = "kde"
+        LOGGER.debug(
+            "QT_QPA_PLATFORMTHEME set to 'kde' for Flatpak KDE session."
+        )
+
+    if os.environ.get("QT_QPA_PLATFORM"):
+        return
+
+    if _should_use_xcb_default():
+        os.environ["QT_QPA_PLATFORM"] = "xcb"
+        LOGGER.debug("QT_QPA_PLATFORM set to 'xcb' for POSIX session.")
 
 
 _configure_frozen_linux_environment()
