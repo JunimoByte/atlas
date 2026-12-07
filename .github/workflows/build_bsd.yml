@@ -30,18 +30,29 @@ jobs:
           usesh: true
           prepare: |
             export ASSUME_ALWAYS_YES=yes
-            pkg bootstrap -f
-            pkg update -f
-            pkg install -y python3 bash || pkg install -y python311 bash || pkg install -y python312 bash
+            pkg -N >/dev/null 2>&1 || pkg bootstrap -y
+            pkg update
+            pkg install -y -U python3 bash || pkg install -y -U python311 bash || pkg install -y -U python312 bash
             ln -sf /usr/local/bin/python3 /usr/local/bin/python || true
 
             PY_FLAVOR=$(python3 -c "import sys; print(f'py{sys.version_info.major}{sys.version_info.minor}')")
             echo "Targeting FreeBSD Python flavor: ${PY_FLAVOR}"
 
-            pkg install -y "${PY_FLAVOR}-pip" || python3 -m ensurepip --default-pip || true
-            pkg install -y "${PY_FLAVOR}-pytest" || python3 -m pip install --break-system-packages pytest || python3 -m pip install pytest
-            pkg install -y "${PY_FLAVOR}-qt6-pyqt" || pkg install -y "${PY_FLAVOR}-PyQt6" || python3 -m pip install --break-system-packages PyQt6 || true
-            pkg install -y "${PY_FLAVOR}-pyinstaller" || python3 -m pip install --break-system-packages pyinstaller || python3 -m pip install pyinstaller
+            pkg install -y -U "${PY_FLAVOR}-pytest" \
+              || { pkg install -y -U "${PY_FLAVOR}-pip" || python3 -m ensurepip --default-pip || true; python3 -m pip install --break-system-packages pytest || python3 -m pip install pytest; }
+            pkg install -y -U "${PY_FLAVOR}-qt6-pyqt" \
+              || pkg install -y -U "${PY_FLAVOR}-qt5-pyqt" \
+              || pkg install -y -U "${PY_FLAVOR}-PyQt6" \
+              || pkg install -y -U "${PY_FLAVOR}-PyQt5" \
+              || python3 -m pip install --break-system-packages PyQt6 \
+              || true
+            python3 -c "import PyQt6" 2>/dev/null || python3 -c "import PyQt5" 2>/dev/null || {
+              echo "ERROR: Failed to install PyQt6 or PyQt5 for ${PY_FLAVOR}" >&2
+              pkg search pyqt || true
+              exit 1
+            }
+            pkg install -y -U "${PY_FLAVOR}-pyinstaller" \
+              || { pkg install -y -U "${PY_FLAVOR}-pip" || python3 -m ensurepip --default-pip || true; python3 -m pip install --break-system-packages pyinstaller || python3 -m pip install pyinstaller; }
           run: |
             set -e
 
