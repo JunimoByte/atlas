@@ -33,9 +33,11 @@ _WINDOW_FLAGS = (
 )
 
 _LAYOUT_MARGINS: Tuple[int, int, int, int] = (20, 10, 20, 20)
+_CARD_LAYOUT_MARGINS: Tuple[int, int, int, int] = (28, 22, 28, 24)
 _LAYOUT_SPACING: int = 6
 _WINDOW_MIN_SIZE: Tuple[int, int] = (407, 290)
-_CONTAINER_MAX_SIZE: Tuple[int, int] = (520, 350)
+_CONTAINER_MAX_SIZE: Tuple[int, int] = (480, 310)
+_CARD_THRESHOLD_MARGIN: int = 40
 
 _CONTENT_LABELS: Tuple[Tuple[str, str], ...] = (
     ("description", "Description"),
@@ -104,6 +106,8 @@ class UiDialog:
             layout = QtWidgets.QVBoxLayout(container)
             layout.setContentsMargins(*_LAYOUT_MARGINS)
             layout.setSpacing(_LAYOUT_SPACING)
+            self.content_layout = layout
+            self._card_state: tuple[bool, bool] | None = None
 
             self._setup_labels(container, layout)
             self._setup_progress_bar(layout)
@@ -116,6 +120,50 @@ class UiDialog:
         except Exception as error:
             LOGGER.error("Failed to setup UI: %s", error, exc_info=True)
             raise
+
+    def update_container_style(
+        self, window_size: QtCore.QSize, dark: bool
+    ) -> None:
+        """Apply a subtle card frame when the window is enlarged/maximized."""
+        container = getattr(self, "content_container", None)
+        layout = getattr(self, "content_layout", None)
+        if container is None or layout is None:
+            return
+
+        is_expanded = (
+            window_size.width()
+            > _CONTAINER_MAX_SIZE[0] + _CARD_THRESHOLD_MARGIN
+            or window_size.height()
+            > _CONTAINER_MAX_SIZE[1] + _CARD_THRESHOLD_MARGIN
+        )
+        state = (is_expanded, dark)
+        if state == getattr(self, "_card_state", None):
+            return
+        self._card_state = state
+
+        if not is_expanded:
+            container.setStyleSheet("")
+            layout.setContentsMargins(*_LAYOUT_MARGINS)
+            return
+
+        bg = (
+            "rgba(255, 255, 255, 0.04)"
+            if dark
+            else "rgba(255, 255, 255, 0.72)"
+        )
+        border = (
+            "rgba(255, 255, 255, 0.10)"
+            if dark
+            else "rgba(0, 0, 0, 0.10)"
+        )
+        layout.setContentsMargins(*_CARD_LAYOUT_MARGINS)
+        container.setStyleSheet(
+            "QWidget#ContentContainer {"
+            f" background-color: {bg};"
+            f" border: 1px solid {border};"
+            " border-radius: 12px;"
+            "}"
+        )
 
     def _setup_backdrop(self, parent: QtWidgets.QWidget) -> None:
         """Create the backdrop label behind all other UI elements."""

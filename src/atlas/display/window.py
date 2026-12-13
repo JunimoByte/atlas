@@ -437,9 +437,29 @@ class Window(QtWidgets.QDialog):
         LOGGER.debug("Event accepted")
         event.accept()
 
+    def _sync_container_style(self) -> None:
+        """Update centered card styling for the current size and palette."""
+        if not hasattr(self, "interface") or not hasattr(
+            self.interface, "update_container_style"
+        ):
+            return
+        bg = self.palette().color(QtGui.QPalette.ColorRole.Window)
+        dark = bg.isValid() and bg.lightness() < 128
+        self.interface.update_container_style(self.size(), dark)
+
+    def changeEvent(self, event: Any) -> None:  # noqa: N802
+        """Refresh card framing when the palette or window state changes."""
+        super().changeEvent(event)
+        if event.type() in (
+            QtCore.QEvent.Type.PaletteChange,
+            QtCore.QEvent.Type.ApplicationPaletteChange,
+        ):
+            self._sync_container_style()
+
     def resizeEvent(self, event: Any) -> None:  # noqa: N802
-        """Handle scaling of the backdrop on window resize."""
+        """Handle backdrop scaling and centered card framing on resize."""
         super().resizeEvent(event)
 
         if hasattr(self, "interface") and hasattr(self.interface, "backdrop"):
             self.interface.backdrop.setGeometry(self.rect())
+        self._sync_container_style()

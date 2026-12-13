@@ -91,17 +91,23 @@ def test_content_container_scales_and_centers_when_enlarged(
         geom_default = ui_dialog.content_container.geometry()
         assert (geom_default.width(), geom_default.height()) == (407, 290)
 
-        mock_window.resize(480, 330)
+        mock_window.resize(450, 300)
         app.processEvents()
         geom_mid = ui_dialog.content_container.geometry()
-        assert (geom_mid.width(), geom_mid.height()) == (480, 330)
+        assert geom_mid.width() == 450
+        assert 290 <= geom_mid.height() <= 310
+        ui_dialog.update_container_style(mock_window.size(), dark=True)
+        assert ui_dialog.content_container.styleSheet() == ""
 
         mock_window.resize(1920, 1080)
         app.processEvents()
         geom_max = ui_dialog.content_container.geometry()
-        assert (geom_max.width(), geom_max.height()) == (520, 350)
-        assert geom_max.x() == (1920 - 520) // 2
-        assert geom_max.y() == (1080 - 350) // 2
+        assert (geom_max.width(), geom_max.height()) == (480, 310)
+        assert geom_max.x() == (1920 - 480) // 2
+        assert geom_max.y() == (1080 - 310) // 2
+        ui_dialog.update_container_style(mock_window.size(), dark=True)
+        card_qss = ui_dialog.content_container.styleSheet()
+        assert "border-radius: 12px" in card_qss
     finally:
         mock_window.close()
 
