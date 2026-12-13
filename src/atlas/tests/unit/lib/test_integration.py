@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from atlas.backup import archive as Archive  # noqa: N812
-from atlas.lib import integration
+from atlas.lib import integration, system
 
 # =============================================================================
 # FIXTURES
@@ -370,7 +370,7 @@ def test_is_tiling_window_manager_swaysock(
     """Verify True when SWAYSOCK is present on Linux."""
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("SWAYSOCK", "/run/user/1000/sway-ipc.sock")
-    assert integration._is_tiling_window_manager() is True
+    assert system.is_tiling_window_manager() is True
 
 
 def test_is_tiling_window_manager_session(
@@ -380,7 +380,7 @@ def test_is_tiling_window_manager_session(
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("SWAYSOCK", raising=False)
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "i3")
-    assert integration._is_tiling_window_manager() is True
+    assert system.is_tiling_window_manager() is True
 
 
 def test_is_tiling_window_manager_false(
@@ -392,7 +392,7 @@ def test_is_tiling_window_manager_false(
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
     monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
     monkeypatch.delenv("DESKTOP_SESSION", raising=False)
-    assert integration._is_tiling_window_manager() is False
+    assert system.is_tiling_window_manager() is False
 
 
 def test_is_tiling_window_manager_non_linux(
@@ -400,7 +400,7 @@ def test_is_tiling_window_manager_non_linux(
 ) -> None:
     """Verify False on non-Linux platforms."""
     monkeypatch.setattr(sys, "platform", "win32")
-    assert integration._is_tiling_window_manager() is False
+    assert system.is_tiling_window_manager() is False
 
 
 def test_run_linux_open_timeout_fallback(

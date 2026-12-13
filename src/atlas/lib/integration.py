@@ -24,19 +24,10 @@ from typing import Dict, List, Optional, Set
 from atlas.backup import archive as Archive  # noqa: N812
 from atlas.compatibility.qt import QtCore, QtWidgets
 from atlas.display.popup import show_warning
-from atlas.lib.environment import (  # noqa: F401
-    OPTIONAL_ORIG_VARS as _OPTIONAL_ORIG_VARS,
-)
-from atlas.lib.environment import (  # noqa: F401
-    SANITIZED_ENV_VARS as _SANITIZED_ENV_VARS,
-)
 from atlas.lib.environment import (
     get_clean_desktop_environment as _get_clean_desktop_environment,
 )
 from atlas.lib.system import is_kde_session as _is_kde
-from atlas.lib.system import (  # noqa: F401
-    is_tiling_window_manager as _is_tiling_window_manager,
-)
 
 # =============================================================================
 # LOGGING

@@ -369,4 +369,4 @@ def test_bsd_tiling_wm_detection() -> None:
     with patch("sys.platform", "freebsd14"), patch.dict(
         os.environ, {"SWAYSOCK": "/tmp/sway-ipc.sock"}
     ):
-        assert integration._is_tiling_window_manager() is True
+        assert system.is_tiling_window_manager() is True

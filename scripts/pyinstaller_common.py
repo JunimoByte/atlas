@@ -54,14 +54,6 @@ _UNUSED_QT_MODULES = (
 )
 
 _OFFLINE_MODULE_PREFIXES = (
-    "PyQt5.QtNetwork",
-    "PyQt5.QtNetworkAuth",
-    "PyQt5.QtWebEngine",
-    "PyQt5.QtWebKit",
-    "PyQt5.QtWebSockets",
-    "PyQt5.QtBluetooth",
-    "PyQt5.QtRemoteObjects",
-    "PyQt5.QtWebChannel",
     "PyQt6.QtNetwork",
     "PyQt6.QtNetworkAuth",
     "PyQt6.QtWebEngine",
@@ -83,7 +75,7 @@ _OFFLINE_MODULE_PREFIXES = (
 
 _OFFLINE_BINARY_MARKERS = tuple(
     f"{prefix}{cap}"
-    for prefix in ("Qt", "Qt5", "Qt6")
+    for prefix in ("Qt", "Qt6")
     for cap in (
         "WebEngine",
         "WebKit",
@@ -229,12 +221,12 @@ def collect_bsd_extra_paths(spec_name: str) -> List[str]:
     return extra_paths
 
 
-def detect_qt_binding(spec_name: str) -> Tuple[str, str]:
-    """Verify PyQt6 is installed and return ``('PyQt6', 'PyQt5')``."""
+def detect_qt_binding(spec_name: str) -> str:
+    """Verify PyQt6 is installed and return ``'PyQt6'``."""
     import PyQt6.QtCore  # noqa: F401
 
-    print(f"{spec_name}: bundling PyQt6, excluding PyQt5")
-    return "PyQt6", "PyQt5"
+    print(f"{spec_name}: bundling PyQt6")
+    return "PyQt6"
 
 
 def collect_submodules(package_name: str) -> List[str]:
@@ -273,17 +265,11 @@ def collect_datas(
     return datas
 
 
-def build_excludes(excluded_qt: str) -> List[str]:
+def build_excludes() -> List[str]:
     """Build PyInstaller module exclusion list honoring offline policy."""
-    return (
-        [excluded_qt]
-        + [
-            f"{binding}.{module}"
-            for binding in ("PyQt5", "PyQt6")
-            for module in _UNUSED_QT_MODULES
-        ]
-        + list(_STANDARD_LIBRARY_EXCLUDES)
-    )
+    return [
+        f"PyQt6.{module}" for module in _UNUSED_QT_MODULES
+    ] + list(_STANDARD_LIBRARY_EXCLUDES)
 
 
 def build_analysis_config(
@@ -291,7 +277,7 @@ def build_analysis_config(
     collect_data_files_fn: Callable[..., List[Tuple[str, str]]],
 ) -> Dict[str, Any]:
     """Assemble shared Analysis parameters for Atlas PyInstaller specs."""
-    active_qt, excluded_qt = detect_qt_binding(spec_name)
+    active_qt = detect_qt_binding(spec_name)
     hiddenimports: List[str] = []
     for package_name in (
         "atlas.backup",
@@ -307,7 +293,7 @@ def build_analysis_config(
         "binaries": find_libpython(spec_name),
         "datas": collect_datas(active_qt, collect_data_files_fn),
         "hiddenimports": hiddenimports,
-        "excludes": build_excludes(excluded_qt),
+        "excludes": build_excludes(),
     }
 
 

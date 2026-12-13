@@ -6,8 +6,7 @@ PyInstaller spec file for Atlas application.
 - Dynamically collects all submodules in 'backup', 'lib', 'display', and 'ui'
   for hidden imports.
 - Includes resources and configuration files.
-- Detects which Qt binding is installed at build time and excludes the other
-  to prevent PyInstaller's 'multiple Qt bindings' error.
+- Verifies PyQt6 is installed and enforces offline module exclusions.
 - On FreeBSD/GhostBSD, automatically adds system site-packages to pathex so
   that pkg-installed PyQt is found and bundled correctly.
 """
