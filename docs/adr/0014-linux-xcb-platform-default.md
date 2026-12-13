@@ -41,13 +41,16 @@ Select `"xcb"` selectively in `_configure_linux_environment()` inside
    - `WAYLAND_DISPLAY` is set without `DISPLAY` (pure Wayland or Flatpak
      `fallback-x11` on Wayland),
    - running inside Flatpak (`org.kde.Platform` 6.8 runtime), or
-   - running on a modern non-tiling Linux desktop outside Flatpak (such as
-     Arch/CachyOS, Ubuntu 24.04+, Debian 13+, Fedora 40+, Linux Mint 22+, or
-     openSUSE Tumbleweed).
+   - running on a non-frozen, modern non-tiling Linux desktop outside
+     Flatpak (such as Arch/CachyOS, Ubuntu 24.04+, Debian 13+, Fedora 40+,
+     Linux Mint 22+, or openSUSE Tumbleweed).
 4. **Retain `xcb` for Compatibility Baselines:** Default `QT_QPA_PLATFORM` to
-   `"xcb"` on X11-only and headless sessions (neither display set), non-Linux
-   POSIX systems (BSD/Solaris with XWayland), tiling window managers (when
-   `DISPLAY` is present), and older Linux releases (`ubuntu < 24`, `pop < 24`,
+   `"xcb"` (and `GDK_BACKEND` to `"x11"` in frozen non-Flatpak Linux builds when
+   `DISPLAY` is set, preventing Ubuntu 20.04 GTK3 `gdkscreen-wayland` schema
+   aborts on GNOME 40+) on X11-only and headless sessions (neither display set),
+   PyInstaller-frozen Linux binaries with `DISPLAY`, non-Linux POSIX systems
+   (BSD/Solaris with XWayland), tiling window managers (when `DISPLAY` is
+   present), and older Linux releases (`ubuntu < 24`, `pop < 24`,
    `linuxmint < 22`, `debian < 13`, `fedora < 40`, `rhel`/`centos`/`rocky`/
    `almalinux < 10`, `opensuse-leap < 16`, or `bionic`/`focal`/`jammy`
    `UBUNTU_CODENAME` derivatives).

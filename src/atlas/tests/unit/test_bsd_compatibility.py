@@ -312,6 +312,40 @@ def test_linux_qt_backend_allows_wayland_on_modern_distros(
         assert os.environ.get("QT_QPA_PLATFORM") is None
 
 
+def test_linux_frozen_binary_uses_xcb_and_gdk_x11_on_wayland() -> None:
+    """Verify frozen Ubuntu 20.04 builds force xcb and GDK_BACKEND=x11."""
+    env = {
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_CURRENT_DESKTOP": "ubuntu:GNOME",
+    }
+    with patch("sys.platform", "linux"), patch.object(
+        qt.sys, "frozen", True, create=True
+    ), patch(
+        "atlas.lib.system.read_os_release",
+        return_value={"ID": "ubuntu", "VERSION_ID": "26.04"},
+    ), patch.dict(os.environ, env, clear=True):
+        qt._configure_frozen_linux_environment()
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+        assert os.environ.get("GDK_BACKEND") == "x11"
+
+
+def test_linux_frozen_pure_wayland_preserves_backend() -> None:
+    """Verify frozen builds avoid xcb/GDK x11 when DISPLAY is unset."""
+    env = {
+        "WAYLAND_DISPLAY": "wayland-0",
+        "XDG_CURRENT_DESKTOP": "GNOME",
+    }
+    with patch("sys.platform", "linux"), patch.object(
+        qt.sys, "frozen", True, create=True
+    ), patch.dict(os.environ, env, clear=True):
+        qt._configure_frozen_linux_environment()
+        qt._configure_linux_environment()
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+        assert os.environ.get("GDK_BACKEND") is None
+
+
 def test_read_os_release_parses_and_handles_missing(tmp_path: Path) -> None:
     """Verify os-release parser handles quoted entries and missing paths."""
     release_file = tmp_path / "os-release"

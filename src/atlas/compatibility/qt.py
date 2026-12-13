@@ -65,8 +65,13 @@ def _configure_frozen_linux_environment() -> None:
     try:
         os.environ.setdefault("GIO_MODULE_DIR", "")
         os.environ.setdefault("NO_AT_BRIDGE", "1")
+        if not is_flatpak() and os.environ.get("DISPLAY"):
+            # Ubuntu 20.04 GTK3 crashes on GNOME 40+ Wayland looking up the
+            # removed xsettings 'antialiasing' key; keep GDK on X11/XWayland.
+            os.environ.setdefault("GDK_BACKEND", "x11")
         LOGGER.debug(
-            "Frozen Linux: GIO_MODULE_DIR and NO_AT_BRIDGE suppressed."
+            "Frozen Linux: GIO_MODULE_DIR, NO_AT_BRIDGE, and GTK backend "
+            "configured."
         )
     except Exception:
         LOGGER.error(
@@ -78,10 +83,11 @@ def _should_use_xcb_default() -> bool:
     """Return True when XCB should be selected as the default Qt backend.
 
     Keeps X11/XWayland (``xcb``) for X11-only and headless sessions,
-    non-Linux POSIX systems, tiling window managers, and older Linux
-    distributions where native Qt Wayland theming is inconsistent. Allows
-    native Wayland on modern non-tiling Wayland desktops, pure-Wayland
-    sessions without ``DISPLAY``, and inside Flatpak sandboxes.
+    PyInstaller-frozen Linux bundles with ``DISPLAY``, non-Linux POSIX
+    systems, tiling window managers, and older Linux distributions where
+    native Qt Wayland theming is inconsistent. Allows native Wayland on
+    non-frozen modern non-tiling Wayland desktops, pure-Wayland sessions
+    without ``DISPLAY``, and inside Flatpak sandboxes.
     """
     wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
     x11_display = bool(os.environ.get("DISPLAY"))
@@ -89,6 +95,8 @@ def _should_use_xcb_default() -> bool:
         return True
     if not x11_display or is_flatpak():
         return False
+    if getattr(sys, "frozen", False):
+        return True
     if not sys.platform.startswith("linux"):
         return True
     return is_tiling_window_manager() or is_legacy_linux_distro()
