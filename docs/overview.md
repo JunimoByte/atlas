@@ -51,9 +51,6 @@ releases tailored for each supported operating system:
     AppImage using `appimagetool`.
 *   **Flatpak (`scripts/build_flatpak.sh`)**: Builds sandboxed packages from
     manifest and desktop metadata maintained in `installer/flatpak/`.
-*   **Debian/Ubuntu (`scripts/build_deb.sh`)**: Reuses the Linux onedir payload
-    under `/opt/atlas` to create standard `.deb` packages with system desktop
-    and icon integration.
 *   **FreeBSD / GhostBSD (`scripts/build_pkg.sh` & `scripts/install_bsd.sh`)**:
     Generates native FreeBSD `.pkg` packages bound to `/usr/local/` and
     provides an automated standalone runner script for cross-ABI
@@ -147,7 +144,6 @@ Atlas/
 ├── installer/             # Packaging metadata
 │   ├── Atlas.iss          # Inno Setup Windows installer
 │   ├── appimage/          # AppImage launcher and desktop entry
-│   ├── debian/            # Debian control and desktop entry
 │   ├── flatpak/           # Flatpak manifest and desktop metadata
 │   └── msix/              # Windows Store MSIX manifest and assets
 ├── scripts/               # Build and environment setup scripts

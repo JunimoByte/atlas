@@ -52,9 +52,6 @@ Packaging pipelines produce standalone, platform-tailored releases:
 - **Flatpak (`scripts/build_flatpak.sh`)**: Packages sandboxed builds using
   the application manifest and metadata in `installer/flatpak/`
   (`io.github.junimobyte.Atlas.yml`).
-- **Debian / Ubuntu Package (`scripts/build_deb.sh`)**: Reuses the onedir
-  payload staged under `/opt/atlas` to build native `.deb` packages using
-  `dpkg-deb`, with launcher and desktop metadata from `installer/debian/`.
 - **FreeBSD Package & Runner** (`scripts/build_pkg.sh`,
   `scripts/install_bsd.sh`): Builds native `.pkg` archives registered to
   `/usr/local/`, and provides an automated standalone installer for

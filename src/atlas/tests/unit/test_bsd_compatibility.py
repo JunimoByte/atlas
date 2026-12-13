@@ -331,6 +331,45 @@ def test_linux_frozen_binary_uses_xcb_and_gdk_x11_on_wayland() -> None:
         assert os.environ.get("GDK_BACKEND") == "x11"
 
 
+def test_linux_frozen_isolates_external_plugins_and_gtk_modules(
+    tmp_path: Path,
+) -> None:
+    """Verify frozen builds strip host Qt plugins and GTK modules safely."""
+    bundled = str(tmp_path / "meipass" / "plugins")
+    meipass = str(tmp_path / "meipass")
+    external_qt = str(tmp_path / "host_qt")
+    orig_plugins = os.pathsep.join([bundled, external_qt])
+    env = {
+        "DISPLAY": ":0",
+        "QT_PLUGIN_PATH": orig_plugins,
+        "QT_QPA_PLATFORM_PLUGIN_PATH": external_qt,
+        "GTK_MODULES": "appmenu-gtk-module",
+        "GTK3_MODULES": "colorreload-gtk-module",
+    }
+    with patch("sys.platform", "linux"), patch.object(
+        qt.sys, "frozen", True, create=True
+    ), patch.object(qt.sys, "_MEIPASS", meipass, create=True), patch.dict(
+        os.environ, env, clear=True
+    ):
+        qt._configure_frozen_linux_environment()
+        assert os.environ.get("QT_PLUGIN_PATH") == bundled
+        assert os.environ.get("QT_PLUGIN_PATH_ORIG") == orig_plugins
+        assert "QT_QPA_PLATFORM_PLUGIN_PATH" not in os.environ
+        assert os.environ.get("QT_QPA_PLATFORM_PLUGIN_PATH_ORIG") == (
+            external_qt
+        )
+        assert "GTK_MODULES" not in os.environ
+        assert os.environ.get("GTK_MODULES_ORIG") == "appmenu-gtk-module"
+        assert "GTK3_MODULES" not in os.environ
+        assert os.environ.get("GTK3_MODULES_ORIG") == (
+            "colorreload-gtk-module"
+        )
+        clean = integration._get_clean_desktop_environment()
+        assert clean["QT_PLUGIN_PATH"] == orig_plugins
+        assert clean["GTK_MODULES"] == "appmenu-gtk-module"
+        assert clean["GTK3_MODULES"] == "colorreload-gtk-module"
+
+
 def test_linux_frozen_pure_wayland_preserves_backend() -> None:
     """Verify frozen builds avoid xcb/GDK x11 when DISPLAY is unset."""
     env = {

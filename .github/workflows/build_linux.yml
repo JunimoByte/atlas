@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-linux:
-    name: Build Linux x86_64 (AppImage & DEB)
+    name: Build Linux x86_64 (AppImage)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -19,7 +19,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Build AppImage and DEB in Ubuntu 20.04
+      - name: Build AppImage in Ubuntu 20.04
         run: |
           IMAGES=(
             "mcr.microsoft.com/mirror/docker/library/ubuntu:20.04"
@@ -59,7 +59,6 @@ jobs:
                 build-essential \
                 pkg-config \
                 binutils \
-                dpkg-dev \
                 curl \
                 git \
                 file \
@@ -152,9 +151,11 @@ jobs:
                 exit 1
               fi
 
-              # 4. Build AppImage & Debian package inside venv
+              # 4. Build and smoke-test AppImage inside venv
               bash scripts/build_appimage.sh
-              bash scripts/build_deb.sh
+              test -s dist/Atlas-x86_64.AppImage
+              APPIMAGE_EXTRACT_AND_RUN=1 ./dist/Atlas-x86_64.AppImage --version
+              APPIMAGE_EXTRACT_AND_RUN=1 ./dist/Atlas-x86_64.AppImage --cli --list
 
               # 5. Fix permissions for host runner & inspect output
               ls -lh dist/
@@ -166,9 +167,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Atlas-Linux-x86_64
-          path: |
-            dist/Atlas-x86_64.AppImage
-            dist/Atlas-x86_64.deb
+          path: dist/Atlas-x86_64.AppImage
           if-no-files-found: error
           retention-days: 14
 

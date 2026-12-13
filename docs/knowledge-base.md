@@ -205,14 +205,6 @@ offline-first runtime.
 using the manifest and metadata in `installer/flatpak/`
 (`io.github.junimobyte.Atlas.yml`).
 
-`scripts/build_deb.sh` reuses that same Linux onedir payload to create a
-native Debian package. The packaged application remains isolated in
-`/opt/atlas`; the package adds only a launcher in `/usr/bin`, a desktop entry,
-and license metadata. It requires the standard `dpkg-deb` tool but does not
-install build or runtime dependencies system-wide. The Debian desktop entry
-uses the bundled SVG icon directly rather than adding a separate icon-theme
-asset tree.
-
 `scripts/build_pkg.sh` packages the compiled payload into a native FreeBSD
 `.pkg` archive for system-wide installation via `pkg add`, registering XDG
 desktop entries and icons under `/usr/local/`. For systems without root
@@ -245,10 +237,6 @@ available portable build and installs it as the corresponding
 template, visual assets, and submission guidance for packaging the Windows
 build into an MSIX package for Microsoft Store distribution.
 
-The Debian build uses the matching release-artifact convention, such as
-`Atlas-x86_64.deb`. Its internal Debian package metadata still uses the
-required Debian architecture identifiers, such as `amd64`.
-
 `assets/icons/Icon.svg` is the Linux icon source. The application window and
 AppImage root both use that SVG directly. Windows uses its native icon asset
 separately.
@@ -272,8 +260,6 @@ separately.
 | `appimage.spec` | Linux onedir payload definition for AppImage. |
 | `installer/appimage/` | AppImage launcher and desktop entry. |
 | `scripts/build_appimage.sh` | AppDir and AppImage build script. |
-| `installer/debian/` | Debian package control and metadata. |
-| `scripts/build_deb.sh` | Debian package build script using onedir. |
 | `installer/flatpak/` | Flatpak manifest and desktop metadata. |
 | `scripts/build_flatpak.sh` | Flatpak package build script. |
 | `scripts/build_pkg.sh` | Native FreeBSD `.pkg` package build script. |
