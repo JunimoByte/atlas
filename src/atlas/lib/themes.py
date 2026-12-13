@@ -141,6 +141,9 @@ class ImageManager:
                 candidates = [
                     os.path.join(project_root, "assets"),
                     os.path.join(project_root, "src", "atlas", "assets"),
+                    os.path.join(sys.prefix, "assets"),
+                    os.path.join(sys.prefix, "share", "atlas", "assets"),
+                    "/app/assets",
                 ]
                 base_path = next(
                     (c for c in candidates if os.path.isdir(c)),

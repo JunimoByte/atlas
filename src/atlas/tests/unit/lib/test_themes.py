@@ -293,6 +293,26 @@ def test_resource_path_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
     assert path.endswith("file.txt")
 
 
+def test_resource_path_installed_prefix_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """Verify Flatpak/installed prefix assets are found outside repo."""
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    fake_prefix = tmp_path / "app"
+    assets_dir = fake_prefix / "assets"
+    assets_dir.mkdir(parents=True)
+    monkeypatch.setattr(sys, "prefix", str(fake_prefix))
+    monkeypatch.setattr(
+        themes.os.path,
+        "isdir",
+        lambda p: os.path.normpath(p) == os.path.normpath(str(assets_dir)),
+    )
+
+    path = themes.ImageManager.resource_path("icons/Icon.svg")
+
+    assert path == os.path.abspath(str(assets_dir / "icons" / "Icon.svg"))
+
+
 def test_backdrop_sets_pixmap(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that a backdrop pixmap is set on non-Linux platforms."""
     mock_element = MagicMock()
