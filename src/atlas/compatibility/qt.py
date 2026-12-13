@@ -20,8 +20,8 @@ Usage::
 import logging
 import os
 import sys
-from typing import Optional
 
+from atlas.lib.environment import isolate_frozen_var
 from atlas.lib.system import (
     is_flatpak,
     is_kde_session,
@@ -40,35 +40,6 @@ LOGGER = logging.getLogger(__name__)
 # =============================================================================
 # LINUX ENVIRONMENT CONFIGURATION
 # =============================================================================
-
-
-def _isolate_frozen_var(
-    name: str, allowed_prefix: Optional[str] = None
-) -> None:
-    """Strip external plugin/module entries while saving *_ORIG."""
-    val = os.environ.get(name)
-    if not val:
-        return
-    if allowed_prefix:
-        norm_prefix = os.path.abspath(allowed_prefix).rstrip(os.sep)
-        prefix_sep = norm_prefix + os.sep
-        parts = [entry for entry in val.split(os.pathsep) if entry]
-        kept = [
-            entry
-            for entry in parts
-            if os.path.abspath(entry) == norm_prefix
-            or os.path.abspath(entry).startswith(prefix_sep)
-        ]
-        if len(kept) == len(parts):
-            return
-        os.environ.setdefault(f"{name}_ORIG", val)
-        if kept:
-            os.environ[name] = os.pathsep.join(kept)
-        else:
-            os.environ.pop(name, None)
-        return
-    os.environ.setdefault(f"{name}_ORIG", val)
-    os.environ.pop(name, None)
 
 
 def _configure_frozen_linux_environment() -> None:
@@ -98,10 +69,10 @@ def _configure_frozen_linux_environment() -> None:
         if not is_flatpak():
             meipass = getattr(sys, "_MEIPASS", None)
             if meipass:
-                _isolate_frozen_var("QT_QPA_PLATFORM_PLUGIN_PATH", meipass)
-                _isolate_frozen_var("QT_PLUGIN_PATH", meipass)
-            _isolate_frozen_var("GTK_MODULES")
-            _isolate_frozen_var("GTK3_MODULES")
+                isolate_frozen_var("QT_QPA_PLATFORM_PLUGIN_PATH", meipass)
+                isolate_frozen_var("QT_PLUGIN_PATH", meipass)
+            isolate_frozen_var("GTK_MODULES")
+            isolate_frozen_var("GTK3_MODULES")
             if os.environ.get("DISPLAY"):
                 # Ubuntu 20.04 GTK3 crashes on GNOME 40+ Wayland looking up
                 # the removed xsettings 'antialiasing' key; keep GDK on X11.

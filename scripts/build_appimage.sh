@@ -87,6 +87,11 @@ find_appimagetool() {
         return
     fi
 
+    if [[ "${ATLAS_AUTO_DOWNLOAD_APPIMAGETOOL:-0}" == "1" ]]; then
+        download_appimagetool "$architecture"
+        return $?
+    fi
+
     echo "appimagetool is required only to turn the prepared AppDir into an AppImage."
     printf "Download the official appimagetool release now? [Y/n] "
     if ! read -r response; then

@@ -125,39 +125,25 @@ jobs:
                 desktop-file-utils
               ldconfig
 
-              # 2. Setup dev environment (matches VM build) and ensure PyQt6
-              # is installed for Qt 6 bundling while preserving glibc 2.31.
-              source scripts/setup_dev.sh
-              python -m pip install "PyQt6>=6.0,<6.8"
+              # 2. Create isolated packaging venv without dev/lint bloat while
+              # preserving PyQt6 < 6.8 for Ubuntu 20.04 / glibc 2.31.
+              python3 -m venv venv
+              source venv/bin/activate
+              python -m pip install --upgrade pip --quiet
+              python -m pip install --quiet --no-deps -e .
+              python -m pip install --quiet \
+                "PyQt6>=6.0,<6.8" \
+                "PyQt6-Qt6>=6.0,<6.8" \
+                "pyinstaller>=6.0"
+              python -c "import PyQt6.QtCore, PyInstaller; print('PyQt6:', PyQt6.QtCore.PYQT_VERSION_STR)"
 
-              # 3. AppImage packaging tool with multi-release fallback
-              APPIMAGETOOL_URLS=(
-                "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
-                "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
-                "https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage"
-              )
-              TOOL_DOWNLOADED=false
-              for tool_url in "${APPIMAGETOOL_URLS[@]}"; do
-                echo "Attempting appimagetool download from: $tool_url"
-                if curl -fsSL --retry 2 --retry-delay 1 -o /usr/local/bin/appimagetool "$tool_url"; then
-                  chmod +x /usr/local/bin/appimagetool
-                  TOOL_DOWNLOADED=true
-                  break
-                fi
-                echo "Download failed, trying next release mirror..."
-              done
-              if [ "$TOOL_DOWNLOADED" = false ]; then
-                echo "Failed to download appimagetool from any mirror." >&2
-                exit 1
-              fi
-
-              # 4. Build and smoke-test AppImage inside venv
-              bash scripts/build_appimage.sh
+              # 3. Build and smoke-test AppImage inside venv
+              ATLAS_AUTO_DOWNLOAD_APPIMAGETOOL=1 bash scripts/build_appimage.sh
               test -s dist/Atlas-x86_64.AppImage
               APPIMAGE_EXTRACT_AND_RUN=1 ./dist/Atlas-x86_64.AppImage --version
               APPIMAGE_EXTRACT_AND_RUN=1 ./dist/Atlas-x86_64.AppImage --cli --list
 
-              # 5. Fix permissions for host runner & inspect output
+              # 4. Fix permissions for host runner & inspect output
               ls -lh dist/
               chmod -R a+rX dist/
               rm -rf venv build

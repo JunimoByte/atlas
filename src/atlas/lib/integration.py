@@ -16,7 +16,6 @@ import platform
 import shlex
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -25,6 +24,15 @@ from typing import Dict, List, Optional, Set
 from atlas.backup import archive as Archive  # noqa: N812
 from atlas.compatibility.qt import QtCore, QtWidgets
 from atlas.display.popup import show_warning
+from atlas.lib.environment import (  # noqa: F401
+    OPTIONAL_ORIG_VARS as _OPTIONAL_ORIG_VARS,
+)
+from atlas.lib.environment import (  # noqa: F401
+    SANITIZED_ENV_VARS as _SANITIZED_ENV_VARS,
+)
+from atlas.lib.environment import (
+    get_clean_desktop_environment as _get_clean_desktop_environment,
+)
 from atlas.lib.system import is_kde_session as _is_kde
 from atlas.lib.system import (  # noqa: F401
     is_tiling_window_manager as _is_tiling_window_manager,
@@ -120,32 +128,6 @@ _DISPATCHER_OPENERS = frozenset(
         "kioclient6",
         "kioclient5",
     }
-)
-
-_SANITIZED_ENV_VARS = (
-    "LD_LIBRARY_PATH",
-    "QT_PLUGIN_PATH",
-    "QT_QPA_PLATFORM_PLUGIN_PATH",
-    "QT_QPA_PLATFORM",
-    "QT_STYLE_OVERRIDE",
-    "QML_IMPORT_PATH",
-    "QML2_IMPORT_PATH",
-    "GIO_MODULE_DIR",
-    "NO_AT_BRIDGE",
-    "GDK_BACKEND",
-    "GTK_MODULES",
-    "GTK3_MODULES",
-)
-
-_OPTIONAL_ORIG_VARS = (
-    "XDG_DATA_DIRS",
-    "GDK_PIXBUF_MODULE_FILE",
-    "GDK_PIXBUF_MODULEDIR",
-    "GTK_PATH",
-    "GTK_EXE_PREFIX",
-    "GTK_IM_MODULE_FILE",
-    "GI_TYPELIB_PATH",
-    "QT_QPA_PLATFORMTHEME",
 )
 
 _TERMINAL_FILE_MANAGERS = ("ranger", "yazi", "nnn", "lf", "mc")
@@ -330,43 +312,6 @@ def open_folder(folder_path: Optional[Path] = None) -> None:
                 "Please try again later."
             ),
         )
-
-
-def _get_clean_desktop_environment() -> Dict[str, str]:
-    """Sanitize environment variables for spawning desktop file managers.
-
-    Frozen builds (PyInstaller/AppImage) and Atlas runtime settings
-    modify variables such as ``LD_LIBRARY_PATH``, ``QT_PLUGIN_PATH``,
-    ``QT_QPA_PLATFORM``, and ``GIO_MODULE_DIR``. If inherited by system
-    utilities like ``xdg-open`` or KDE Dolphin, these overrides cause
-    severe ABI mismatches, missing platform plugins, or crashes.
-
-    Returns:
-        Dict[str, str]: A cleaned copy of ``os.environ``.
-
-    """
-    env = os.environ.copy()
-
-    # Restore saved *_ORIG values when present; otherwise strip Atlas/bundle
-    # overrides while leaving untouched host variables (e.g. NixOS/DE theme)
-    # intact.
-    for var in _SANITIZED_ENV_VARS:
-        orig_key = f"{var}_ORIG"
-        if orig_key in env:
-            env[var] = env.pop(orig_key)
-        else:
-            env.pop(var, None)
-
-    for var in _OPTIONAL_ORIG_VARS:
-        orig_key = f"{var}_ORIG"
-        if orig_key in env:
-            env[var] = env.pop(orig_key)
-
-    if getattr(sys, "frozen", False):
-        for var in ("PYTHONPATH", "PYTHONHOME", "_MEIPASS2"):
-            env.pop(var, None)
-
-    return env
 
 
 def _get_linux_file_manager_candidates(
