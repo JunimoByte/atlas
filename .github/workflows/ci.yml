@@ -81,3 +81,39 @@ jobs:
 
       - name: Run tests with networking disabled
         run: docker run --rm --network none atlas-tests
+
+  test-windows:
+    name: Windows (${{ matrix.qt }})
+    runs-on: windows-latest
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: [pyqt6, pyqt5]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install PyQt6 dependencies
+        if: matrix.qt == 'pyqt6'
+        shell: cmd
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+
+      - name: Install PyQt5 dependencies
+        if: matrix.qt == 'pyqt5'
+        shell: cmd
+        run: python -m pip install --upgrade pip && pip install --no-deps -e . && pip install "pytest>=7.0" "pytest-qt>=4.0" "PyQt5>=5.15"
+
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTEST_QT_API: ${{ matrix.qt }}
+        run: python -m pytest -q

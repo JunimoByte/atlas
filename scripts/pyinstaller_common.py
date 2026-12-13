@@ -10,6 +10,9 @@ import sys
 import sysconfig
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+# Keep "Qt6/plugins/platformthemes" (specifically libqgtk3.so paired with
+# libgtk-3-0 in build_linux.yml and GDK_BACKEND=x11 in compatibility/qt.py):
+# Qt 6.7 on GNOME relies on libqgtk3.so for system dark/light palette colors.
 _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/styles",
     "Qt6/plugins/platformthemes",
