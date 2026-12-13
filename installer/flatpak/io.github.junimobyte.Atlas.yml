@@ -1,9 +1,9 @@
 app-id: io.github.junimobyte.Atlas
 runtime: org.kde.Platform
-runtime-version: '6.8'
+runtime-version: '6.11'
 sdk: org.kde.Sdk
 base: com.riverbankcomputing.PyQt.BaseApp
-base-version: '6.8'
+base-version: '6.11'
 command: atlas
 
 finish-args:

@@ -16,7 +16,7 @@ theming on older Ubuntu stacks.
 
 Now that `next` targets Ubuntu 24.04 LTS+ (`glibc 2.39`, GTK `3.24.41+`,
 `GLib 2.80+`, `PyQt6 >= 6.8`) and modern Flatpak runtimes (`org.kde.Platform`
-`6.8`), native Qt Wayland is stable and preferred on standard Wayland desktops.
+`6.11`), native Qt Wayland is stable and preferred on standard Wayland desktops.
 
 ## Decision
 
