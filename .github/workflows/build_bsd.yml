@@ -30,8 +30,31 @@ jobs:
           usesh: true
           prepare: |
             export ASSUME_ALWAYS_YES=yes
+            MIRROR_OVERRIDDEN=0
+            if grep -qs 'mirrors\.aliyun\.com' /etc/pkg/FreeBSD.conf /usr/local/etc/pkg/repos/*.conf 2>/dev/null; then
+              echo "Switching FreeBSD pkg mirror from Aliyun to pkg.FreeBSD.org..."
+              mkdir -p /usr/local/etc/pkg/repos
+              if [ -f /usr/local/etc/pkg/repos/FreeBSD.conf ]; then
+                cp -p /usr/local/etc/pkg/repos/FreeBSD.conf /usr/local/etc/pkg/repos/FreeBSD.conf.bak
+              fi
+              printf 'FreeBSD: {\n  url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest",\n  mirror_type: "srv",\n  signature_type: "fingerprints",\n  fingerprints: "/usr/share/keys/pkg",\n  enabled: yes\n}\n' > /usr/local/etc/pkg/repos/FreeBSD.conf
+              MIRROR_OVERRIDDEN=1
+            fi
             pkg -N >/dev/null 2>&1 || pkg bootstrap -y
-            pkg update
+            if ! pkg update; then
+              if [ "$MIRROR_OVERRIDDEN" = "1" ]; then
+                echo "pkg.FreeBSD.org failed; restoring original pkg repo config..." >&2
+                if [ -f /usr/local/etc/pkg/repos/FreeBSD.conf.bak ]; then
+                  mv /usr/local/etc/pkg/repos/FreeBSD.conf.bak /usr/local/etc/pkg/repos/FreeBSD.conf
+                else
+                  rm -f /usr/local/etc/pkg/repos/FreeBSD.conf
+                fi
+                pkg update
+              else
+                exit 1
+              fi
+            fi
+            rm -f /usr/local/etc/pkg/repos/FreeBSD.conf.bak
             pkg install -y -U python3 bash || pkg install -y -U python311 bash || pkg install -y -U python312 bash
             ln -sf /usr/local/bin/python3 /usr/local/bin/python || true
 
