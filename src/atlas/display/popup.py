@@ -60,6 +60,31 @@ DEFAULT_STAY_ON_TOP = True
 # =============================================================================
 
 
+def _find_popup_parent(
+    app: Optional[QtWidgets.QApplication],
+) -> Optional[QtWidgets.QWidget]:
+    """Return the visible main window to anchor modal popups to."""
+    if app is None:
+        return None
+    active = app.activeWindow()
+    if (
+        active is not None
+        and active.isVisible()
+        and active.objectName() != "PopupMessageBox"
+    ):
+        return active
+    return next(
+        (
+            w
+            for w in app.topLevelWidgets()
+            if w.isWindow()
+            and w.isVisible()
+            and w.objectName() != "PopupMessageBox"
+        ),
+        None,
+    )
+
+
 def show(
     title: str,
     text: str,
@@ -90,7 +115,8 @@ def show(
         if existing_app is None:
             app.setQuitOnLastWindowClosed(True)
 
-        msg = QtWidgets.QMessageBox()
+        parent = _find_popup_parent(existing_app)
+        msg = QtWidgets.QMessageBox(parent)
         msg.setObjectName("PopupMessageBox")
         msg.setWindowTitle(title)
         msg.setText(text)
@@ -113,7 +139,7 @@ def show(
             QtCore.Qt.WindowType.Dialog
             | QtCore.Qt.WindowType.MSWindowsFixedSizeDialogHint
         )
-        if stay_on_top:
+        if stay_on_top and parent is None:
             flags |= QtCore.Qt.WindowType.WindowStaysOnTopHint
         msg.setWindowFlags(flags)
 

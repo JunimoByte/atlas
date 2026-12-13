@@ -71,3 +71,46 @@ def test_is_junction_windows_detection() -> None:
     ):
         with patch("os.lstat", return_value=mock_stat):
             assert system.is_junction("C:\\dummy\\junction") is True
+
+
+@pytest.mark.parametrize(
+    "env_var",
+    ["SWAYSOCK", "I3SOCK", "HYPRLAND_INSTANCE_SIGNATURE", "BSPWM_SOCKET"],
+)
+def test_is_tiling_wm_detects_runtime_env_vars(
+    monkeypatch: pytest.MonkeyPatch, env_var: str
+) -> None:
+    """Detect tiling WMs from compositor runtime sockets without XDG vars."""
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.delenv("XDG_CURRENT_DESKTOP", raising=False)
+    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
+    monkeypatch.delenv("DESKTOP_SESSION", raising=False)
+    for var in (
+        "SWAYSOCK",
+        "I3SOCK",
+        "HYPRLAND_INSTANCE_SIGNATURE",
+        "BSPWM_SOCKET",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv(env_var, "active")
+
+    assert system.is_tiling_window_manager() is True
+
+
+def test_is_tiling_wm_avoids_substring_false_positives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Token matching avoids false positives on desktop names."""
+    monkeypatch.setattr("sys.platform", "linux")
+    for var in (
+        "SWAYSOCK",
+        "I3SOCK",
+        "HYPRLAND_INSTANCE_SIGNATURE",
+        "BSPWM_SOCKET",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "package-desktop")
+    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
+    monkeypatch.delenv("DESKTOP_SESSION", raising=False)
+
+    assert system.is_tiling_window_manager() is False

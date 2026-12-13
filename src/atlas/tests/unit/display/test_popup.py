@@ -171,6 +171,31 @@ def test_show_question_returns_expected(
     assert popup.show_question("Q", "Confirm?") is expected_result
 
 
+def test_find_popup_parent_returns_visible_main_window(
+    qapp: QtWidgets.QApplication,
+) -> None:
+    """Active visible window is chosen as modal parent when available."""
+    win = QtWidgets.QWidget()
+    win.setObjectName("MainDialog")
+    win.show()
+    try:
+        qapp.processEvents()
+        assert popup._find_popup_parent(qapp) is win
+    finally:
+        win.close()
+        win.deleteLater()
+        qapp.processEvents()
+
+
+def test_find_popup_parent_ignores_hidden_or_none(
+    qapp: QtWidgets.QApplication,
+) -> None:
+    """Hidden windows and missing QApplication yield no popup parent."""
+    assert popup._find_popup_parent(None) is None
+    hidden = QtWidgets.QWidget()
+    assert popup._find_popup_parent(qapp) is not hidden
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

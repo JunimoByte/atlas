@@ -5,6 +5,7 @@ Centralized system identification and OS string normalization.
 
 import os
 import platform
+import re
 import sys
 from typing import Set, Tuple
 
@@ -48,6 +49,13 @@ _LINUX_SESSION_VARIABLES: Tuple[str, ...] = (
     "XDG_CURRENT_DESKTOP",
     "XDG_SESSION_DESKTOP",
     "DESKTOP_SESSION",
+)
+
+_TILING_WM_ENV_VARS: Tuple[str, ...] = (
+    "SWAYSOCK",
+    "I3SOCK",
+    "HYPRLAND_INSTANCE_SIGNATURE",
+    "BSPWM_SOCKET",
 )
 
 
@@ -132,15 +140,16 @@ def is_flatpak() -> bool:
 
 
 def is_tiling_window_manager() -> bool:
-    """Return True if the current Linux session is a known tiling WM."""
+    """Return True if the current POSIX session is a known tiling WM."""
     if not is_posix_desktop():
         return False
-    if "SWAYSOCK" in os.environ:
+    if any(os.environ.get(var) for var in _TILING_WM_ENV_VARS):
         return True
     session = " ".join(
         os.environ.get(v, "").lower() for v in _LINUX_SESSION_VARIABLES
     )
-    return any(wm in session for wm in _TILING_WINDOW_MANAGERS)
+    tokens = set(re.split(r"[^a-z0-9]+", session))
+    return any(wm in tokens for wm in _TILING_WINDOW_MANAGERS)
 
 
 def is_kde_session() -> bool:
