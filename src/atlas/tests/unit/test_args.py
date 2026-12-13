@@ -112,20 +112,18 @@ def test_candidate_paths_ignores_cwd(
     assert alien_toml not in paths
 
 
-def test_frozen_toml_paths_appimage_and_meipass(
+def test_frozen_toml_paths_meipass(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Verify AppImage and PyInstaller candidates are discovered."""
+    """Verify PyInstaller _MEIPASS candidates are discovered."""
     monkeypatch.setattr(
         args.sys, "_MEIPASS", str(tmp_path / "meipass"), raising=False
     )
-    monkeypatch.setenv("APPDIR", str(tmp_path / "appdir"))
 
     candidates = args._get_candidate_toml_paths()
     paths_str = [str(p) for p in candidates]
     assert any("meipass" in p for p in paths_str)
-    assert any("appdir" in p for p in paths_str)
 
 
 # =============================================================================

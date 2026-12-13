@@ -9,19 +9,17 @@ user-controlled output location.
 
 ## Supported Environments
 
-Atlas targets Windows 10 and 11, Linux (Ubuntu 24.04 LTS+ / glibc 2.39+), BSD
+Atlas targets Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), BSD
 (FreeBSD 14+/GhostBSD, OpenBSD, NetBSD, DragonFly BSD), and Solaris 11 / SunOS /
 Illumos. The supported runtime is Python 3.10 or newer with PyQt6 (6.8+);
-Ubuntu 24.04 LTS is the recommended Linux AppImage build baseline.
+Flatpak (`org.kde.Platform`) is the supported Linux package distribution.
 
 Linux configuration runs before importing `PyQt6`. Atlas prefers native Wayland
-on modern desktops and inside Flatpak/Ubuntu 24.04+ AppImage builds, while
-falling back to XCB for X11-only/headless sessions, BSD/Solaris, and tiling
-window managers with XWayland. Users may always override the backend with
-`QT_QPA_PLATFORM`. AppImages bundle `libqgtk3.so` + `libgtk-3-0` for GNOME/GTK
-palette integration and isolate external host Qt plugins/GTK modules in
-`lib/environment.py`. The UI uses a normal resizable window on tiling WMs and a
-fixed-size dialog elsewhere.
+on modern desktops and inside Flatpak builds, while falling back to XCB for
+X11-only/headless sessions, BSD/Solaris, and tiling window managers with
+XWayland. Users may always override the backend with `QT_QPA_PLATFORM`.
+The UI uses a normal resizable window on tiling WMs and a fixed-size dialog
+elsewhere.
 
 ## Startup and Application Flow
 
@@ -179,15 +177,9 @@ must both include the required JSON files. See
 [Runtime Contracts](runtime-contracts.md) for the lookup order and platform
 Qt installation policy.
 
-`main.spec` creates the Windows-style portable executable. `appimage.spec`
-creates a Linux onedir payload in `dist/Atlas.AppDir/usr/bin`, keeping the
-application out of a PyInstaller one-file extraction step. The AppImage
-launcher and desktop metadata are kept under `installer/appimage/`, and
-`scripts/build_appimage.sh` assembles them into the AppDir. The script asks
-before downloading a missing `appimagetool`; a declined or failed download
-still leaves the AppDir ready for manual packaging. Both specs omit web
-engines, network-capable Qt modules, and unrelated frameworks to preserve the
-offline-first runtime.
+`main.spec` builds the single-file PyInstaller payload for Windows and FreeBSD,
+omitting web engines, network-capable Qt modules, and unrelated frameworks to
+preserve the offline-first runtime.
 
 `scripts/build_flatpak.sh` packages the application as a sandboxed Flatpak
 using the manifest and metadata in `installer/flatpak/`
@@ -225,9 +217,8 @@ available portable build and installs it as the corresponding
 template, visual assets, and submission guidance for packaging the Windows
 build into an MSIX package for Microsoft Store distribution.
 
-`assets/icons/Icon.svg` is the Linux icon source. The application window and
-AppImage root both use that SVG directly. Windows uses its native icon asset
-separately.
+`assets/icons/Icon.svg` is the Linux icon source used by the Flatpak bundle and
+application window. Windows uses its native icon asset separately.
 
 ## Code Map
 
@@ -244,10 +235,7 @@ separately.
 | `src/atlas/backup/` | Discovery, sizing, validation, archiving. |
 | `src/atlas/lib/` | Configuration, themes, chrome, env, terminal, reporting. |
 | `configs/` | Browser locations, types, and blacklist. |
-| `main.spec` | Windows PyInstaller packaging definition. |
-| `appimage.spec` | Linux onedir payload definition for AppImage. |
-| `installer/appimage/` | AppImage launcher and desktop entry. |
-| `scripts/build_appimage.sh` | AppDir and AppImage build script. |
+| `main.spec` | PyInstaller packaging definition (Windows/FreeBSD). |
 | `installer/flatpak/` | Flatpak manifest and desktop metadata. |
 | `scripts/build_flatpak.sh` | Flatpak package build script. |
 | `scripts/build_pkg.sh` | Native FreeBSD `.pkg` package build script. |

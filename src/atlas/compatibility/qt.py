@@ -44,8 +44,7 @@ def _configure_frozen_linux_environment() -> None:
     """Isolate frozen PyInstaller bundles from incompatible host plugins.
 
     Suppresses external GIO/ATK modules, Qt plugin paths outside
-    ``sys._MEIPASS``, and host GTK modules so AppImages built on Ubuntu
-    24.04 LTS+ run safely across newer Linux distributions.
+    ``sys._MEIPASS``, and host GTK modules for frozen PyInstaller builds.
     """
     if not is_posix_desktop():
         return
@@ -76,10 +75,10 @@ def _should_use_xcb_default() -> bool:
     """Return True when XCB should be selected as the default Qt backend.
 
     Prefers native Wayland on modern Linux desktops (both native and
-    Ubuntu 24.04+ AppImage/Flatpak builds) as well as pure-Wayland
-    sessions without ``DISPLAY``. Falls back to ``xcb`` for X11-only or
-    headless sessions, non-Linux POSIX systems with XWayland, and tiling
-    window managers when ``DISPLAY`` is available.
+    Flatpak builds) as well as pure-Wayland sessions without ``DISPLAY``.
+    Falls back to ``xcb`` for X11-only or headless sessions, non-Linux
+    POSIX systems with XWayland, and tiling window managers when
+    ``DISPLAY`` is available.
     """
     wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
     x11_display = bool(os.environ.get("DISPLAY"))

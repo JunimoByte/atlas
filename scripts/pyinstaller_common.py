@@ -10,9 +10,6 @@ import sys
 import sysconfig
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-# Keep "Qt6/plugins/platformthemes" (specifically libqgtk3.so paired with
-# libgtk-3-0 in build_linux.yml): Qt 6 relies on libqgtk3.so on GNOME/GTK
-# desktops for system dark/light palette colors.
 _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/styles",
     "Qt6/plugins/platformthemes",
@@ -173,14 +170,9 @@ def _find_libpython_ldconfig(
     return None
 
 
-def find_libpython(
-    spec_name: str, linux_only: bool = False
-) -> List[Tuple[str, str]]:
+def find_libpython(spec_name: str) -> List[Tuple[str, str]]:
     """Bundle ``libpython*.so`` for POSIX builds via ldconfig/glob."""
-    if linux_only:
-        if not sys.platform.startswith("linux"):
-            return []
-    elif sys.platform in ("win32", "darwin"):
+    if sys.platform in ("win32", "darwin"):
         return []
 
     is_64 = sys.maxsize > 2**32
@@ -297,7 +289,6 @@ def build_excludes(excluded_qt: str) -> List[str]:
 def build_analysis_config(
     spec_name: str,
     collect_data_files_fn: Callable[..., List[Tuple[str, str]]],
-    linux_only_libpython: bool = False,
 ) -> Dict[str, Any]:
     """Assemble shared Analysis parameters for Atlas PyInstaller specs."""
     active_qt, excluded_qt = detect_qt_binding(spec_name)
@@ -313,7 +304,7 @@ def build_analysis_config(
 
     return {
         "pathex": ["src"] + collect_bsd_extra_paths(spec_name),
-        "binaries": find_libpython(spec_name, linux_only=linux_only_libpython),
+        "binaries": find_libpython(spec_name),
         "datas": collect_datas(active_qt, collect_data_files_fn),
         "hiddenimports": hiddenimports,
         "excludes": build_excludes(excluded_qt),

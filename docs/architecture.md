@@ -24,30 +24,22 @@ begin.
 
 ## Platform and Kernel Compatibility
 
-Atlas supports Windows 10 and 11, Linux (Ubuntu 24.04 LTS+ / glibc 2.39+), BSD,
-and Solaris kernels. Ubuntu 24.04 LTS is the recommended Linux AppImage build
-baseline for modern Qt 6.8+ and GTK 3.24.41+ compatibility. For BSD systems,
-compiling on FreeBSD 14+ or GhostBSD is recommended, with path mappings and
+Atlas supports Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), BSD,
+and Solaris kernels. For Linux binary distribution, Flatpak (`org.kde.Platform`)
+is the sole supported Linux package format. For BSD systems, compiling on
 testing covering OpenBSD, NetBSD, and DragonFly BSD. Solaris 11 / SunOS /
 Illumos profiles are supported natively.
 
 `compatibility/qt.py` prefers native Wayland when `WAYLAND_DISPLAY` is set
-(across Flatpak, Ubuntu 24.04+ AppImage, and native Linux desktops) and falls
+(across Flatpak and native Linux desktops) and falls back safely to `xcb` on
 back safely to `xcb` on X11-only sessions, headless environments, BSD/Solaris,
 and tiling window managers with XWayland. Users may always override the
 backend explicitly with `QT_QPA_PLATFORM`.
 
 Packaging pipelines produce standalone, platform-tailored releases:
 
-- **Linux AppImage (`scripts/build_appimage.sh`)**: Turns the Linux onedir
-  payload into a standalone AppImage. The payload resides in
-  `dist/Atlas.AppDir/usr/bin`, while the AppRun launcher, desktop entry, and
-  icon are maintained under `installer/appimage/`. When `appimagetool` is
-  missing, the build script prompts before downloading it to the user's local
-  bin directory. A declined or failed download leaves a complete AppDir ready
-  for packaging.
-- **Flatpak (`scripts/build_flatpak.sh`)**: Packages sandboxed builds using
-  the application manifest and metadata in `installer/flatpak/`
+- **Flatpak (`scripts/build_flatpak.sh`)**: Packages sandboxed Linux builds
+  using the application manifest and metadata in `installer/flatpak/`
   (`io.github.junimobyte.Atlas.yml`).
 - **FreeBSD Package & Runner** (`scripts/build_pkg.sh`,
   `scripts/install_bsd.sh`): Builds native `.pkg` archives registered to
@@ -57,9 +49,9 @@ Packaging pipelines produce standalone, platform-tailored releases:
   portable executables via `main.spec`, traditional installers via
   `installer/Atlas.iss`, and Windows Store MSIX packages via `installer/msix/`.
 
-`assets/icons/Icon.svg` is the Linux icon source of truth. It is used by the
-application window and installed as the AppDir root icon. Windows uses its
-native icon asset separately.
+`assets/icons/Icon.svg` is the Linux icon source of truth, installed into the
+Flatpak bundle and used for the application window. Windows uses its native icon
+asset separately.
 
 ---
 

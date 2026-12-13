@@ -20,8 +20,7 @@ up not just standard releases, but also:
 ### 🖥️ Cross-Platform Kernel & OS Compatibility
 Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
 *   **Windows (NT Kernel)**: 10 and 11.
-*   **Linux (Ubuntu 24.04+ / glibc 2.39+)**: Build portable AppImages on
-    Ubuntu 24.04 LTS alongside sandboxed Flatpaks (`org.kde.Platform`).
+*   **Linux**: Distributed via Flatpak (`org.kde.Platform`), plus `pip install .`.
 *   **BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD)**: Native
     support with automated `.pkg` generation (recommended to compile on
     FreeBSD 14+ or GhostBSD) and cross-BSD path mappings.
@@ -32,10 +31,9 @@ Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
 
 ### Linux and BSD Desktop Compatibility
 
-Atlas prefers native Wayland across modern Linux desktops (Flatpak, Ubuntu
-24.04+ AppImage, and native installs), while keeping safe `xcb` fallback for
-X11-only sessions, headless environments, BSD/Solaris, and tiling window
-managers with XWayland.
+Atlas prefers native Wayland across modern Linux desktops (Flatpak and native
+installs), while keeping safe `xcb` fallback for X11-only sessions, headless
+environments, BSD/Solaris, and tiling window managers with XWayland.
 
 The Linux development setup checks for the required XCB libraries and asks
 before installing missing dependencies so X11 fallback remains intact.
@@ -43,11 +41,8 @@ before installing missing dependencies so X11 fallback remains intact.
 ### 📦 Multi-Platform Packaging Architecture
 Atlas packages its Python application and Qt resources into self-contained
 releases tailored for each supported operating system:
-*   **Linux AppImage (`scripts/build_appimage.sh`)**: Builds an onedir payload
-    staged at `dist/Atlas.AppDir/usr/bin` and packages it into a standalone
-    AppImage using `appimagetool`.
-*   **Flatpak (`scripts/build_flatpak.sh`)**: Builds sandboxed packages from
-    manifest and desktop metadata maintained in `installer/flatpak/`.
+*   **Flatpak (`scripts/build_flatpak.sh`)**: Builds sandboxed Linux packages
+    from manifest and desktop metadata maintained in `installer/flatpak/`.
 *   **FreeBSD / GhostBSD (`scripts/build_pkg.sh` & `scripts/install_bsd.sh`)**:
     Generates native FreeBSD `.pkg` packages bound to `/usr/local/` and
     provides an automated standalone runner script for cross-ABI
@@ -140,7 +135,6 @@ Atlas/
 │   └── blacklist.json
 ├── installer/             # Packaging metadata
 │   ├── Atlas.iss          # Inno Setup Windows installer
-│   ├── appimage/          # AppImage launcher and desktop entry
 │   ├── flatpak/           # Flatpak manifest and desktop metadata
 │   └── msix/              # Windows Store MSIX manifest and assets
 ├── scripts/               # Build and environment setup scripts

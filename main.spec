@@ -41,7 +41,6 @@ print(f"main.spec: creating {_portable_name}")
 _config = build_analysis_config(
     "main.spec",
     collect_data_files,
-    linux_only_libpython=False,
 )
 
 a = Analysis(

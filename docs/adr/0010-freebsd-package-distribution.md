@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Following the implementation of Linux AppImage deployment, we needed to properly
+Following the implementation of Linux packaging, we needed to properly
 support FreeBSD (and FreeBSD-derivatives like GhostBSD). While PyInstaller
 natively targets FreeBSD during build time, deploying the resulting standalone
 directories is a poor experience due to non-standard desktop integration and
@@ -48,9 +48,8 @@ necessary compatibility packages (like `compat13x-amd64`) and mimics the
 - **Positive:** Users on FreeBSD and GhostBSD receive a first-class
   installation experience compatible with `sudo pkg add`. Desktop
   environments correctly cache and render the application menu shortcut.
-- **Positive:** Development and build workflows seamlessly span Linux and
-  FreeBSD with isolated, standard bash scripts (`build_appimage.sh`,
-  `build_pkg.sh`).
+- **Positive:** Development and build workflows span Linux and FreeBSD with
+  isolated, standard bash scripts (`build_flatpak.sh`, `build_pkg.sh`).
 - **Negative:** Supporting FreeBSD demands that the packaging logic correctly
   sets the installation prefix (to `/`) rather than `/usr/local`,
   offsetting the internal `usr/local/...` structure, introducing a slight

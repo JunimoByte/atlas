@@ -77,7 +77,7 @@ def isolate_frozen_var(
 def get_clean_desktop_environment() -> Dict[str, str]:
     """Sanitize environment variables for spawning external desktop tools.
 
-    Frozen builds (PyInstaller/AppImage) and Atlas runtime settings
+    Frozen PyInstaller builds and Atlas runtime settings
     modify variables such as ``LD_LIBRARY_PATH``, ``QT_PLUGIN_PATH``,
     ``QT_QPA_PLATFORM``, and ``GIO_MODULE_DIR``. If inherited by system
     utilities like ``xdg-open`` or KDE Dolphin, these overrides can cause

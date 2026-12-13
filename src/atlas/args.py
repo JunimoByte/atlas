@@ -8,7 +8,6 @@ Parses CLI arguments and dynamically resolves application version.
 # =============================================================================
 
 import argparse
-import os
 import re
 import sys
 from pathlib import Path
@@ -41,9 +40,9 @@ def _get_candidate_toml_paths() -> List[Path]:
         # Ignore symlink loops, permission errors, or unresolvable paths
         pass
 
-    for env_dir in (getattr(sys, "_MEIPASS", None), os.environ.get("APPDIR")):
-        if env_dir:
-            candidates.append(Path(env_dir) / "pyproject.toml")
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "pyproject.toml")
 
     return list(dict.fromkeys(candidates))
 

@@ -16,7 +16,6 @@ _build_pkg() {
 
     local project_root
     project_root="$(cd "$(dirname "$_script_path")/.." && pwd)"
-    local appdir="$project_root/dist/Atlas.AppDir"
     local package_name="atlas"
 
     project_version() {
@@ -80,7 +79,6 @@ with open("pyproject.toml") as f:
     architecture="$(uname -m)"
     local output="${1:-$project_root/dist/Atlas-${architecture}.pkg}"
     local package_root="$project_root/build/pkg/${package_name}_${version}_${architecture}"
-    local payload="$appdir/usr/bin/atlas"
     local output_dir
     output_dir="$(dirname "$output")"
 
@@ -90,34 +88,27 @@ with open("pyproject.toml") as f:
     fi
 
     cd "$project_root"
-    python -m PyInstaller --noconfirm --clean appimage.spec
+    python -m PyInstaller --noconfirm --clean main.spec
 
+    local payload
+    payload="$(ls "$project_root"/dist/Atlas-*-Portable 2>/dev/null | head -n 1)"
     if [[ ! -x "$payload" ]]; then
-        echo "Expected PyInstaller payload was not created: $payload" >&2
+        echo "Expected PyInstaller portable binary was not created in dist/" >&2
         return 1
     fi
 
     rm -rf -- "$package_root"
     install -d \
-        "$package_root/usr/local/atlas" \
         "$package_root/usr/local/bin" \
         "$package_root/usr/local/share/applications" \
         "$package_root/usr/local/share/doc/$package_name"
 
-    # Reuse the exact onedir payload built for AppImage.
-    cp -a "$appdir/usr/bin/." "$package_root/usr/local/atlas/"
+    install -m 755 "$payload" "$package_root/usr/local/bin/atlas"
 
     # Desktop integration
     local icon_dir="$package_root/usr/local/share/icons/hicolor/scalable/apps"
     mkdir -p "$icon_dir"
     install -m 644 "$project_root/assets/icons/Icon.svg" "$icon_dir/atlas.svg"
-
-    # Create a shell wrapper for launching the application
-    cat << 'EOF' > "$package_root/usr/local/bin/atlas"
-#!/bin/sh
-exec /usr/local/atlas/atlas "$@"
-EOF
-    chmod +x "$package_root/usr/local/bin/atlas"
 
     # Create a basic .desktop file for DEs on FreeBSD
     cat << 'EOF' > "$package_root/usr/local/share/applications/atlas.desktop"

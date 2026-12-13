@@ -125,17 +125,15 @@ def _load_pyinstaller_common():
 
 
 def test_pyinstaller_specs_parse_and_build_config() -> None:
-    """Verify both specs parse cleanly and build_analysis_config succeeds."""
+    """Verify main.spec parses cleanly and build_analysis_config succeeds."""
     repo_root = PYPROJECT_PATH.parent
-    for spec_name in ("appimage.spec", "main.spec"):
-        source = (repo_root / spec_name).read_text(encoding="utf-8")
-        ast.parse(source, filename=spec_name)
+    source = (repo_root / "main.spec").read_text(encoding="utf-8")
+    ast.parse(source, filename="main.spec")
 
     common = _load_pyinstaller_common()
     config = common.build_analysis_config(
         "test.spec",
         lambda pkg, subdir="": [(f"{pkg}/{subdir}", subdir)],
-        linux_only_libpython=True,
     )
     assert "src" in config["pathex"]
     assert ("configs/*", "configs") in config["datas"]

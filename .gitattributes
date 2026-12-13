@@ -4,4 +4,3 @@
 *.py text eol=lf
 configs/*.json text eol=lf
 pyproject.toml text eol=lf
-installer/appimage/AppRun text eol=lf

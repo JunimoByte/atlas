@@ -553,7 +553,7 @@ def _open_folder_platform(folder_path: Path) -> None:
     - macOS:   ``open``
     - Linux:   Candidate search (``xdg-open``, KDE ``dolphin``, etc.)
       in a daemon thread to prevent zombies, with environment
-      sanitization for PyInstaller/AppImage compatibility.
+      sanitization for frozen PyInstaller compatibility.
 
     Args:
         folder_path (Path): Absolute path to open.

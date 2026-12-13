@@ -61,7 +61,7 @@ Download native executables and packages from [Releases](https://github.com/Juni
 
 - **Windows:** Standalone portable `.exe`, Inno Setup installer, or MSIX
   package
-- **Linux:** Standalone `.AppImage` or Flatpak (`.flatpak`) bundle
+- **Linux:** Flatpak (`.flatpak`) bundle
 - **FreeBSD:** Portable release bundle (`.tar` with installer) or native `.pkg`
 
 ### Install with pip
@@ -118,7 +118,6 @@ QT_QPA_PLATFORM=offscreen pytest
 | Target Platform | Command | Output Artifact |
 | :--- | :--- | :--- |
 | **Windows** | `scripts\build_windows.bat` | `dist/*-Portable.exe` & installer |
-| **Linux AppImage** | `bash scripts/build_appimage.sh` | `dist/*.AppImage` |
 | **Linux Flatpak** | `bash scripts/build_flatpak.sh` | `dist/*.flatpak` |
 | **FreeBSD** | `bash scripts/build_pkg.sh` | `dist/*.pkg` |
 

@@ -32,8 +32,7 @@ Wayland is unavailable or XWayland is explicitly safer:
    `installer/flatpak/io.github.junimobyte.Atlas.yml`.
 3. **Prefer Native Wayland:** Leave `QT_QPA_PLATFORM` unset (letting Qt select
    `wayland`) whenever `WAYLAND_DISPLAY` is set:
-   - on non-tiling Linux desktops (both native/Flatpak and Ubuntu 24.04+
-     AppImage builds),
+   - on non-tiling Linux desktops (native installs and Flatpak),
    - inside Flatpak sandboxes (`org.kde.Platform`), or
    - in pure-Wayland sessions where `DISPLAY` is unset (even on tiling WMs).
 4. **Safe XCB Fallback:** Default `QT_QPA_PLATFORM` to `"xcb"` only for
@@ -44,7 +43,7 @@ Wayland is unavailable or XWayland is explicitly safer:
 ## Consequences
 
 - **Positive:** Native Wayland HiDPI/fractional scaling works by default across
-  modern Linux desktops and AppImage/Flatpak builds, without maintaining legacy
+  modern Linux desktops and Flatpak builds, without maintaining legacy
   `os-release` heuristics or `GDK_BACKEND=x11` workarounds.
 - **Maintenance:** Covered by automated unit tests in
   [`test_bsd_compatibility.py`](../../src/atlas/tests/unit/test_bsd_compatibility.py).

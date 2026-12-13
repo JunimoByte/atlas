@@ -30,9 +30,8 @@ assets/           # icons and images
 configs/          # runtime configuration files
 docs/             # documentation and ADRs
 scripts/          # build and developer setup scripts
-installer/        # platform packaging metadata (appimage, flatpak, msix, Atlas.iss)
-main.spec         # Windows PyInstaller definition
-appimage.spec     # Linux AppImage PyInstaller definition
+installer/        # platform packaging metadata (flatpak, msix, Atlas.iss)
+main.spec         # PyInstaller definition
 pyproject.toml    # build and dependency metadata
 ```
 
@@ -51,6 +50,5 @@ bundle. There is no root-level `run.py` launcher.
 - **Asset Organisation**: `assets/` is kept at the root, separate from
   source, and resolved at runtime via a `resource_path` helper that
   handles both development and PyInstaller bundled paths.
-- **Packaging Organisation**: AppImage-specific launcher and desktop metadata
-  live under `installer/appimage/`, keeping packaging support out of the
-  project root.
+- **Packaging Organisation**: Platform packaging metadata lives under
+  `installer/`, keeping packaging support out of the project root.

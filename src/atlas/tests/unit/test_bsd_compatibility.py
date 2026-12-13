@@ -273,8 +273,8 @@ def test_linux_qt_backend_prefers_wayland_on_modern_desktops() -> None:
         assert os.environ.get("QT_QPA_PLATFORM") is None
 
 
-def test_linux_frozen_binary_prefers_wayland_on_ubuntu_24_plus() -> None:
-    """Verify frozen Ubuntu 24.04+ builds prefer Wayland without GDK hacks."""
+def test_linux_frozen_binary_prefers_wayland_on_modern_linux() -> None:
+    """Verify frozen Linux builds prefer Wayland without GDK hacks."""
     env = {
         "WAYLAND_DISPLAY": "wayland-0",
         "DISPLAY": ":0",
