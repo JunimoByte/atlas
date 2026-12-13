@@ -167,6 +167,10 @@ class ImageManager:
     @classmethod
     def apply_backdrop(cls, element) -> None:
         """Set a backdrop image to a widget."""
+        if sys.platform.startswith("linux"):
+            LOGGER.debug("Linux platform detected. Backdrop disabled.")
+            return
+
         from atlas.lib.system import is_tiling_window_manager
         if is_tiling_window_manager():
             LOGGER.info("Tiling WM detected. Backdrop disabled.")

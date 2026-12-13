@@ -35,6 +35,7 @@ _WINDOW_FLAGS = (
 _LAYOUT_MARGINS: Tuple[int, int, int, int] = (20, 10, 20, 20)
 _LAYOUT_SPACING: int = 6
 _WINDOW_MIN_SIZE: Tuple[int, int] = (407, 290)
+_CONTAINER_MAX_SIZE: Tuple[int, int] = (520, 350)
 
 _CONTENT_LABELS: Tuple[Tuple[str, str], ...] = (
     ("description", "Description"),
@@ -84,11 +85,27 @@ class UiDialog:
 
             self._setup_backdrop(main_dialog)
 
-            layout = QtWidgets.QVBoxLayout(main_dialog)
+            outer_layout = QtWidgets.QVBoxLayout(main_dialog)
+            outer_layout.setContentsMargins(0, 0, 0, 0)
+            outer_layout.setSpacing(0)
+            outer_layout.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+
+            container = QtWidgets.QWidget(main_dialog)
+            container.setObjectName("ContentContainer")
+            container.setMinimumSize(*_WINDOW_MIN_SIZE)
+            container.setMaximumSize(*_CONTAINER_MAX_SIZE)
+            container.setSizePolicy(
+                QtWidgets.QSizePolicy.Policy.Expanding,
+                QtWidgets.QSizePolicy.Policy.Expanding,
+            )
+            outer_layout.addWidget(container)
+            self.content_container = container
+
+            layout = QtWidgets.QVBoxLayout(container)
             layout.setContentsMargins(*_LAYOUT_MARGINS)
             layout.setSpacing(_LAYOUT_SPACING)
 
-            self._setup_labels(main_dialog, layout)
+            self._setup_labels(container, layout)
             self._setup_progress_bar(layout)
             self._setup_buttons(layout)
 
