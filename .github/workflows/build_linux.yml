@@ -3,6 +3,8 @@ name: Build Linux Release
 on:
   workflow_dispatch:
   push:
+    branches:
+      - next
     tags:
       - 'v*'
 
