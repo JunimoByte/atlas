@@ -28,6 +28,7 @@ if _scripts_dir not in sys.path:
 from pyinstaller_common import (  # noqa: E402
     build_analysis_config,
     enforce_offline_payload,
+    prune_gtk3_plugin,
 )
 
 # =============================================================================
@@ -54,6 +55,7 @@ a = Analysis(
     optimize=0,
 )
 
+prune_gtk3_plugin(a)
 enforce_offline_payload(a)
 
 pyz = PYZ(a.pure)

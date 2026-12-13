@@ -18,8 +18,6 @@ _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/imageformats",
     "Qt6/plugins/wayland-decoration-client",
     "Qt6/plugins/xcbglintegrations",
-    "Qt6/plugins/generic",
-    "Qt6/plugins/egldeviceintegrations",
     "Qt6/plugins/wayland-graphics-integration-client",
 )
 
@@ -281,7 +279,12 @@ def collect_datas(
 
     for subdir in _QT6_PLUGIN_SUBDIRS:
         try:
-            datas += collect_data_files_fn("PyQt6", subdir=subdir)
+            collected = collect_data_files_fn("PyQt6", subdir=subdir)
+            datas.extend(
+                entry
+                for entry in collected
+                if "libqgtk3" not in entry[0].lower()
+            )
         except Exception:
             pass
     return datas
@@ -324,6 +327,28 @@ def build_analysis_config(
         "hiddenimports": hiddenimports,
         "excludes": build_excludes(excluded_qt),
     }
+
+
+_GTK_PRUNE_MARKERS = ("libqgtk3", "libgtk-3", "libgdk-3")
+
+
+def prune_gtk3_plugin(analysis: Any) -> None:
+    """Drop Qt's GTK3 platformtheme and GTK3 shared libs from Linux bundles.
+
+    AppImage uses Qt's Fusion style plus ``libqxdgdesktopportal.so`` for
+    portal-backed dark/light schemes rather than linking Ubuntu 20.04
+    ``libgtk-3`` (which crashes against modern GNOME GSettings/GTK modules).
+    """
+    analysis.binaries = [
+        entry
+        for entry in analysis.binaries
+        if not any(m in entry[0].lower() for m in _GTK_PRUNE_MARKERS)
+    ]
+    analysis.datas = [
+        entry
+        for entry in analysis.datas
+        if not any(m in entry[0].lower() for m in _GTK_PRUNE_MARKERS)
+    ]
 
 
 def _is_blocked_module(path: str) -> bool:
