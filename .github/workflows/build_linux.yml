@@ -99,7 +99,7 @@ jobs:
                 "PyQt6>=6.0,<6.8" \
                 "PyQt6-Qt6>=6.0,<6.8" \
                 "pyinstaller>=6.0"
-              python -c "import PyQt6.QtCore, PyInstaller; print('PyQt6:', PyQt6.QtCore.PYQT_VERSION_STR)"
+              python -c "import PyQt6.QtCore, PyInstaller; print(PyQt6.QtCore.PYQT_VERSION_STR)"
 
               # 3. Build and smoke-test AppImage inside venv
               ATLAS_AUTO_DOWNLOAD_APPIMAGETOOL=1 bash scripts/build_appimage.sh
