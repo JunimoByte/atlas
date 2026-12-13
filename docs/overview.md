@@ -48,7 +48,7 @@ releases tailored for each supported operating system:
     provides an automated standalone runner script for cross-ABI
     compatibility.
 *   **Windows Portable & Installer (`main.spec`, Inno Setup, MSIX)**: Compiles
-    standalone portable executables (`Atlas-x86_64-Portable.exe`), Inno Setup
+    standalone portable executables (`Atlas-x64-Portable.exe`), Inno Setup
     installers (`installer/Atlas.iss`), and MSIX packages for Microsoft Store
     distribution.
 

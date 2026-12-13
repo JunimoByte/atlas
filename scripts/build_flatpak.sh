@@ -8,10 +8,10 @@ manifest="$project_root/installer/flatpak/io.github.junimobyte.Atlas.yml"
 app_id="io.github.junimobyte.Atlas"
 
 
-flatpak_architecture() {
+artifact_architecture() {
     case "$(uname -m)" in
-        x86_64|amd64) printf '%s\n' "x86_64" ;;
-        aarch64|arm64) printf '%s\n' "aarch64" ;;
+        x86_64|amd64) printf '%s\n' "x64" ;;
+        aarch64|arm64) printf '%s\n' "arm64" ;;
         *)
             echo "Unsupported Flatpak architecture: $(uname -m)" >&2
             return 1
@@ -33,9 +33,9 @@ if [[ ! -f "$manifest" ]]; then
     exit 1
 fi
 
-architecture="$(flatpak_architecture)"
+architecture="$(artifact_architecture)"
 dist_dir="$project_root/dist"
-output="${1:-$dist_dir/Atlas-${architecture}.flatpak}"
+output="${1:-$dist_dir/Atlas-Linux-${architecture}.flatpak}"
 build_dir="$project_root/build/flatpak/build-dir"
 repo_dir="$project_root/build/flatpak/repo"
 

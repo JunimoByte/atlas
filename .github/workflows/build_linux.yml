@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-flatpak:
-    name: Build Linux x86_64 (Flatpak)
+    name: Build Linux x64 (Flatpak)
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
@@ -27,16 +27,19 @@ jobs:
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: Atlas-x86_64.flatpak
+          bundle: Atlas-Linux.flatpak
           manifest-path: installer/flatpak/io.github.junimobyte.Atlas.yml
           repository-name: flathub
           repository-url: https://dl.flathub.org/repo/flathub.flatpakrepo
           run-tests: false
 
+      - name: Rename Flatpak bundle
+        run: mv -f Atlas-Linux-*.flatpak Atlas-Linux-x64.flatpak
+
       - name: Upload Flatpak Release Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Atlas-Linux-Flatpak
-          path: Atlas-x86_64.flatpak
+          name: Atlas-Linux-Flatpak-x64
+          path: Atlas-Linux-x64.flatpak
           if-no-files-found: error
           retention-days: 14

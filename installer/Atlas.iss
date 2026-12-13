@@ -15,19 +15,19 @@
 ; Select the PyInstaller output and installer architecture from the file that
 ; actually exists in dist. Refuse an ambiguous directory rather than package
 ; the wrong architecture.
-#ifexist "..\dist\Atlas-x86_64-Portable.exe"
-  #ifexist "..\dist\Atlas-x86-Portable.exe"
-    #error "Both x86 and x86_64 builds exist in dist. Keep only the release to package."
+#ifexist "..\dist\Atlas-x64-Portable.exe"
+  #ifexist "..\dist\Atlas-x32-Portable.exe"
+    #error "Both x32 and x64 builds exist in dist. Keep only the release to package."
   #endif
-  #define MyAppArch "x86_64"
-  #define MyAppSourceExe "Atlas-x86_64-Portable.exe"
-  #define MyAppExeName "Atlas-x86_64.exe"
+  #define MyAppArch "x64"
+  #define MyAppSourceExe "Atlas-x64-Portable.exe"
+  #define MyAppExeName "Atlas-x64.exe"
   #define MyAppIs64Bit 1
 #else
-  #ifexist "..\dist\Atlas-x86-Portable.exe"
-    #define MyAppArch "x86"
-    #define MyAppSourceExe "Atlas-x86-Portable.exe"
-    #define MyAppExeName "Atlas-x86.exe"
+  #ifexist "..\dist\Atlas-x32-Portable.exe"
+    #define MyAppArch "x32"
+    #define MyAppSourceExe "Atlas-x32-Portable.exe"
+    #define MyAppExeName "Atlas-x32.exe"
     #define MyAppIs64Bit 0
   #else
     #error "Build Atlas with pyinstaller main.spec before compiling the installer."

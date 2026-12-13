@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-solaris:
-    name: Build Solaris 11 x86_64
+    name: Build Solaris 11 x64
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -39,30 +39,30 @@ jobs:
             fi
 
             # 2. Verify binary existence and permissions
-            if [ ! -f "dist/Atlas-x86_64-Portable" ]; then
-              echo "Build failure: dist/Atlas-x86_64-Portable was not generated." >&2
+            if [ ! -f "dist/Atlas-x64-Portable" ]; then
+              echo "Build failure: dist/Atlas-x64-Portable was not generated." >&2
               exit 1
             fi
-            chmod +x dist/Atlas-x86_64-Portable
+            chmod +x dist/Atlas-x64-Portable
 
             # 3. Smoke-test the compiled binary on Solaris
-            ./dist/Atlas-x86_64-Portable --version
-            ./dist/Atlas-x86_64-Portable --cli --list
+            ./dist/Atlas-x64-Portable --version
+            ./dist/Atlas-x64-Portable --cli --list
 
             # 4. Stage the portable release bundle
             rm -rf dist/Solaris_Release
             mkdir -p dist/Solaris_Release
-            cp -p dist/Atlas-x86_64-Portable dist/Solaris_Release/
+            cp -p dist/Atlas-x64-Portable dist/Solaris_Release/
             cp -p assets/icons/Icon.svg dist/Solaris_Release/
 
             # 5. Package as tar archive
             cd dist
-            tar -cvf Atlas-Solaris11-x86_64.tar Solaris_Release/
+            tar -cvf Atlas-Solaris11-x64.tar Solaris_Release/
 
       - name: Upload Solaris Release Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Atlas-Solaris11-x86_64
-          path: dist/Atlas-Solaris11-x86_64.tar
+          name: Atlas-Solaris11-x64
+          path: dist/Atlas-Solaris11-x64.tar
           if-no-files-found: error
           retention-days: 14

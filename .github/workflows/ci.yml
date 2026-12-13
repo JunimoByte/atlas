@@ -74,8 +74,8 @@ jobs:
         run: |
           docker run --rm --network none atlas-tests sh -c '
             python -m PyInstaller --noconfirm --clean main.spec &&
-            ./dist/Atlas-x86_64-Portable --version &&
-            ./dist/Atlas-x86_64-Portable --cli --list
+            ./dist/Atlas-x64-Portable --version &&
+            ./dist/Atlas-x64-Portable --cli --list
           '
 
       - name: Run tests with networking disabled

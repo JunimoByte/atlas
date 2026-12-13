@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-freebsd:
-    name: Build FreeBSD ${{ matrix.release }} x86_64
+    name: Build FreeBSD ${{ matrix.release }} x64
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -84,20 +84,20 @@ jobs:
             python3 -m PyInstaller main.spec --noconfirm --clean
 
             # 3. Verify binary existence and permissions
-            if [ ! -f "dist/Atlas-x86_64-Portable" ]; then
-              echo "Build failure: dist/Atlas-x86_64-Portable was not generated." >&2
+            if [ ! -f "dist/Atlas-x64-Portable" ]; then
+              echo "Build failure: dist/Atlas-x64-Portable was not generated." >&2
               exit 1
             fi
-            chmod +x dist/Atlas-x86_64-Portable
+            chmod +x dist/Atlas-x64-Portable
 
             # 4. Smoke test the compiled binary directly on FreeBSD
-            ./dist/Atlas-x86_64-Portable --version
-            ./dist/Atlas-x86_64-Portable --cli --list
+            ./dist/Atlas-x64-Portable --version
+            ./dist/Atlas-x64-Portable --cli --list
 
             # 5. Stage the portable release bundle
             rm -rf dist/FreeBSD_Release
             mkdir -p dist/FreeBSD_Release
-            cp -p dist/Atlas-x86_64-Portable dist/FreeBSD_Release/
+            cp -p dist/Atlas-x64-Portable dist/FreeBSD_Release/
             cp -p assets/icons/Icon.svg dist/FreeBSD_Release/
             cp -p scripts/install_bsd.sh dist/FreeBSD_Release/
             chmod +x dist/FreeBSD_Release/install_bsd.sh
@@ -105,12 +105,12 @@ jobs:
             # 6. Package as tar archive
             REL_TAG=$(echo "${{ matrix.release }}" | cut -d. -f1)
             cd dist
-            tar -cvf "Atlas-FreeBSD${REL_TAG}-x86_64.tar" FreeBSD_Release/
+            tar -cvf "Atlas-FreeBSD${REL_TAG}-x64.tar" FreeBSD_Release/
 
       - name: Upload FreeBSD Release Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Atlas-FreeBSD-${{ matrix.release }}-x86_64
-          path: dist/Atlas-FreeBSD*-x86_64.tar
+          name: Atlas-FreeBSD-${{ matrix.release }}-x64
+          path: dist/Atlas-FreeBSD*-x64.tar
           if-no-files-found: error
           retention-days: 14

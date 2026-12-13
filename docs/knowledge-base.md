@@ -210,8 +210,8 @@ collects a blocked component, the application tries to use Python network APIs
 at startup, or the tested runtime requires network connectivity.
 
 The Windows spec names releases from the Python interpreter bitness:
-`Atlas-x86_64-Portable.exe` for 64-bit Python and
-`Atlas-x86-Portable.exe` for 32-bit Python. `installer/Atlas.iss` detects the
+`Atlas-x64-Portable.exe` for 64-bit Python and
+`Atlas-x32-Portable.exe` for 32-bit Python. `installer/Atlas.iss` detects the
 available portable build and installs it as the corresponding
 `Atlas-<architecture>.exe`. `installer/msix/` provides the AppxManifest
 template, visual assets, and submission guidance for packaging the Windows

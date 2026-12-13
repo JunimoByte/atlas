@@ -61,10 +61,10 @@ if errorlevel 1 (
 
 REM Verify output executable in dist\
 set "PORTABLE_EXE="
-if exist "%PROJECT_ROOT%\dist\Atlas-x86_64-Portable.exe" (
-    set "PORTABLE_EXE=%PROJECT_ROOT%\dist\Atlas-x86_64-Portable.exe"
-) else if exist "%PROJECT_ROOT%\dist\Atlas-x86-Portable.exe" (
-    set "PORTABLE_EXE=%PROJECT_ROOT%\dist\Atlas-x86-Portable.exe"
+if exist "%PROJECT_ROOT%\dist\Atlas-x64-Portable.exe" (
+    set "PORTABLE_EXE=%PROJECT_ROOT%\dist\Atlas-x64-Portable.exe"
+) else if exist "%PROJECT_ROOT%\dist\Atlas-x32-Portable.exe" (
+    set "PORTABLE_EXE=%PROJECT_ROOT%\dist\Atlas-x32-Portable.exe"
 )
 
 if "%PORTABLE_EXE%"=="" (

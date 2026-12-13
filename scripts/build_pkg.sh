@@ -76,7 +76,11 @@ with open("pyproject.toml") as f:
     local version
     version="$(project_version)"
     local architecture
-    architecture="$(uname -m)"
+    case "$(uname -m)" in
+        x86_64|amd64) architecture="x64" ;;
+        i386|i486|i586|i686) architecture="x32" ;;
+        *) architecture="$(uname -m)" ;;
+    esac
     local output="${1:-$project_root/dist/Atlas-${architecture}.pkg}"
     local package_root="$project_root/build/pkg/${package_name}_${version}_${architecture}"
     local output_dir

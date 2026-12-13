@@ -39,7 +39,7 @@ dedicated script (`scripts/build_pkg.sh`).
 Because `.pkg` files enforce strict ABI architecture checks (e.g., FreeBSD 13
 vs 14), distributing a pre-compiled `.pkg` file directly to users often fails.
 To bypass this, we distribute the standalone PyInstaller binary
-(`Atlas-x86_64-Portable`) alongside `install_bsd.sh`. This script installs the
+(`Atlas-x64-Portable`) alongside `install_bsd.sh`. This script installs the
 necessary compatibility packages (like `compat13x-amd64`) and mimics the
 `.pkg` desktop integration by moving the binary to `/usr/local/bin`.
 

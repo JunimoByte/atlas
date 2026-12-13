@@ -11,7 +11,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BINARY_NAME="Atlas-x86_64-Portable"
+BINARY_NAME="Atlas-x64-Portable"
 ICON_NAME="Icon.svg"
 
 # Ensure the executable exists next to this script

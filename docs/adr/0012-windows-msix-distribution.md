@@ -9,7 +9,7 @@ Accepted
 ## Context
 
 On Windows, Atlas distributes standalone portable executables
-(`Atlas-x86_64-Portable.exe`) and traditional Inno Setup installers
+(`Atlas-x64-Portable.exe`) and traditional Inno Setup installers
 (`installer/Atlas.iss`). While effective for direct GitHub downloads, broad
 distribution via the Microsoft Store offers automated background updates,
 trusted installation without browser security warnings, and elevated

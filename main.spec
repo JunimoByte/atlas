@@ -30,7 +30,7 @@ from pyinstaller_common import (  # noqa: E402
 )
 
 # PyInstaller builds for the Python interpreter's bitness.
-_target_arch = "x86_64" if struct.calcsize("P") == 8 else "x86"
+_target_arch = "x64" if struct.calcsize("P") == 8 else "x32"
 _portable_name = f"Atlas-{_target_arch}-Portable"
 print(f"main.spec: creating {_portable_name}")
 

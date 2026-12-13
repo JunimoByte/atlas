@@ -85,7 +85,7 @@ git push origin v1.3
 ```
 
 Pushing a `v*` tag automatically triggers the official release builds on GitHub Actions:
-- **Build Linux Release**: Compiles `Atlas-x86_64.flatpak`.
+- **Build Linux Release**: Compiles `Atlas-Linux-x64.flatpak`.
 - **Build FreeBSD Release**: Compiles FreeBSD packages on FreeBSD 14.1 and 13.4 runners.
 
 ---
