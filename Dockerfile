@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=mcr.microsoft.com/mirror/docker/library/python:3.8-slim
+ARG BASE_IMAGE=mcr.microsoft.com/mirror/docker/library/python:3.12-slim
 FROM ${BASE_IMAGE}
 
 # System dependencies for Qt6 / PyQt6 on headless Linux
@@ -35,8 +35,7 @@ COPY . /app
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip && \
-    pip install -e ".[dev,gui]" && \
-    pip install "PyQt6>=6.0"
+    pip install -e ".[dev,gui]"
 
 # Headless Qt mode
 ENV QT_QPA_PLATFORM=offscreen

@@ -1,10 +1,9 @@
 """Atlas | Compatibility | Qt.
 
-Unified Qt API layer. Detects and binds to the available
-Qt implementation (PyQt6 or PyQt5) at import time.
+Unified PyQt6 compatibility layer and POSIX/Wayland backend selection.
 
-All Atlas modules must import Qt classes through this
-module rather than importing directly from PyQt.
+All Atlas modules must import Qt classes through this module rather than
+importing directly from PyQt6.
 
 Usage::
 
@@ -25,7 +24,6 @@ from atlas.lib.environment import isolate_frozen_var
 from atlas.lib.system import (
     is_flatpak,
     is_kde_session,
-    is_legacy_linux_distro,
     is_posix_desktop,
     is_tiling_window_manager,
 )
@@ -43,20 +41,11 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _configure_frozen_linux_environment() -> None:
-    """Suppress GIO module conflicts when running as a frozen binary.
+    """Isolate frozen PyInstaller bundles from incompatible host plugins.
 
-    PyInstaller bundles GLib from the build system (Ubuntu 20.04). On
-    newer distros (Ubuntu 22.04+), GIO tries to load system modules
-    compiled against a newer GLib, producing ``undefined symbol``
-    errors. Setting ``GIO_MODULE_DIR`` to an empty string prevents GIO
-    from searching the system module directory entirely.
-
-    ``NO_AT_BRIDGE`` silences the ATK accessibility-bridge signature
-    mismatch warning that appears on GNOME 46+ desktops.
-
-    Only applied when the process is a frozen PyInstaller build so
-    development runs are unaffected.
-
+    Suppresses external GIO/ATK modules, Qt plugin paths outside
+    ``sys._MEIPASS``, and host GTK modules so AppImages built on Ubuntu
+    24.04 LTS+ run safely across newer Linux distributions.
     """
     if not is_posix_desktop():
         return
@@ -73,10 +62,6 @@ def _configure_frozen_linux_environment() -> None:
                 isolate_frozen_var("QT_PLUGIN_PATH", meipass)
             isolate_frozen_var("GTK_MODULES")
             isolate_frozen_var("GTK3_MODULES")
-            if os.environ.get("DISPLAY"):
-                # Ubuntu 20.04 GTK3 crashes on GNOME 40+ Wayland looking up
-                # the removed xsettings 'antialiasing' key; keep GDK on X11.
-                os.environ.setdefault("GDK_BACKEND", "x11")
         LOGGER.debug(
             "Frozen Linux: GIO_MODULE_DIR, NO_AT_BRIDGE, and plugin/GTK "
             "isolation configured."
@@ -90,12 +75,11 @@ def _configure_frozen_linux_environment() -> None:
 def _should_use_xcb_default() -> bool:
     """Return True when XCB should be selected as the default Qt backend.
 
-    Keeps X11/XWayland (``xcb``) for X11-only and headless sessions,
-    PyInstaller-frozen Linux bundles with ``DISPLAY``, non-Linux POSIX
-    systems, tiling window managers, and older Linux distributions where
-    native Qt Wayland theming is inconsistent. Allows native Wayland on
-    non-frozen modern non-tiling Wayland desktops, pure-Wayland sessions
-    without ``DISPLAY``, and inside Flatpak sandboxes.
+    Prefers native Wayland on modern Linux desktops (both native and
+    Ubuntu 24.04+ AppImage/Flatpak builds) as well as pure-Wayland
+    sessions without ``DISPLAY``. Falls back to ``xcb`` for X11-only or
+    headless sessions, non-Linux POSIX systems with XWayland, and tiling
+    window managers when ``DISPLAY`` is available.
     """
     wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
     x11_display = bool(os.environ.get("DISPLAY"))
@@ -103,11 +87,9 @@ def _should_use_xcb_default() -> bool:
         return True
     if not x11_display or is_flatpak():
         return False
-    if getattr(sys, "frozen", False):
-        return True
     if not sys.platform.startswith("linux"):
         return True
-    return is_tiling_window_manager() or is_legacy_linux_distro()
+    return is_tiling_window_manager()
 
 
 def _configure_linux_environment() -> None:
@@ -146,24 +128,13 @@ _configure_linux_environment()
 # QT BINDING RESOLUTION
 # =============================================================================
 
-QT_API: str
-"""Name of the active Qt binding ('PyQt6' or 'PyQt5')."""
+QT_API: str = "PyQt6"
+"""Name of the active Qt binding ('PyQt6')."""
 
 try:
     from PyQt6 import QtCore, QtGui, QtWidgets
-
-    QT_API = "PyQt6"
-except ImportError:
-    try:
-        # Shadowing the PyQt6 names above is intentional: whichever
-        # branch succeeds exports QtCore/QtGui/QtWidgets to callers.
-        from PyQt5 import QtCore, QtGui, QtWidgets  # noqa: F401
-
-        QT_API = "PyQt5"
-    except ImportError as error:
-        raise ImportError(
-            "Atlas requires PyQt6 or PyQt5. Neither package was found."
-        ) from error
+except ImportError as error:
+    raise ImportError("Atlas requires PyQt6.") from error
 
 LOGGER.debug("Qt binding resolved: %s", QT_API)
 

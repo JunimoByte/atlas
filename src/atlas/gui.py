@@ -46,15 +46,9 @@ def run_gui(args: argparse.Namespace = None) -> int:
         )
         return 1
 
-    has_policy_setter = hasattr(
-        QtGui.QGuiApplication, "setHighDpiScaleFactorRoundingPolicy"
+    QtGui.QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
-    has_policy_enum = hasattr(QtCore.Qt, "HighDpiScaleFactorRoundingPolicy")
-
-    if has_policy_setter and has_policy_enum:
-        QtGui.QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
-            QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-        )
 
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("atlas")

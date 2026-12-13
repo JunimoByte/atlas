@@ -24,11 +24,8 @@ when adding a required configuration file.
 
 | Host | Binding supplied by `pip install .` |
 | --- | --- |
-| Python 3.8 on Windows, Linux, or macOS | PyQt5 |
-| Python 3.9+ on Windows | PyQt6 |
-| Python 3.9+ on Linux | PyQt6 below 6.8 for the glibc 2.31 baseline |
-| Python 3.9+ on macOS | PyQt6 below 6.7.1 for legacy macOS compatibility |
-| BSD and Solaris / Illumos | Native PyQt package, exposed with a `--system-site-packages` virtual environment |
+| Python 3.10+ on Windows, Linux, or macOS | PyQt6 (6.8+) |
+| BSD and Solaris / Illumos | Native PyQt6 package, exposed with a `--system-site-packages` virtual environment |
 
 `pyproject.toml` must not compare `platform_release` with a version operator.
 PEP 508 evaluates marker terms on hosts where the platform does not match, and
@@ -71,5 +68,4 @@ ruff check src
 ```
 
 The packaging-metadata test also evaluates the dependency markers using a
-non-PEP-440 Linux kernel release. It protects the Python 3.8 Linux CI install
-step from marker regressions.
+non-PEP-440 Linux kernel release to prevent dependency marker regressions.

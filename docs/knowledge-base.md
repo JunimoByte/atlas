@@ -9,31 +9,19 @@ user-controlled output location.
 
 ## Supported Environments
 
-Atlas is intended to run across Windows (NT), Linux, BSD, and Solaris kernels
-(Windows 7 or later, Linux with glibc 2.31+, FreeBSD/GhostBSD, OpenBSD, NetBSD,
-DragonFly BSD, and Solaris 11 / SunOS / Illumos). The supported runtime is
-Python 3.8 or newer. Qt is supplied by PyQt6 when available, with PyQt5
-selected as a fallback. Ubuntu 20.04 LTS is the recommended Linux build
-baseline because it provides a broad compatibility foundation for newer
-Linux desktop systems. For BSD systems, compiling on FreeBSD 13+ or GhostBSD 22+
-is recommended.
+Atlas targets Windows 10 and 11, Linux (Ubuntu 24.04 LTS+ / glibc 2.39+), BSD
+(FreeBSD 14+/GhostBSD, OpenBSD, NetBSD, DragonFly BSD), and Solaris 11 / SunOS /
+Illumos. The supported runtime is Python 3.10 or newer with PyQt6 (6.8+);
+Ubuntu 24.04 LTS is the recommended Linux AppImage build baseline.
 
-Linux configuration is performed before the Qt binding is imported. Atlas uses
-XWayland/XCB for stable decorations and window flags, including on tiling
-window managers. Users may explicitly select another backend with
-`QT_QPA_PLATFORM`. Atlas bundles Qt's GTK3 platform theme plugin
-(`libqgtk3.so`) along with the complete Ubuntu 20.04 GTK3 runtime libraries
-(`libgtk-3.so.0`, `libgdk-3.so.0`, `libcairo.so.2`, `libpango-1.0.so.0`, etc.)
-so native GTK theming (Yaru, Adwaita, dark mode, fonts, icons) applies
-smoothly across modern distros (Ubuntu 20.04–26.04) without ABI crashes.
-Frozen Linux builds also suppress incompatible host GIO modules
-(`GIO_MODULE_DIR=""`) and the ATK accessibility bridge warning
-(`NO_AT_BRIDGE=1`). The UI accommodates tiling window managers by using a
-normal resizable window; on other desktops it uses a fixed-size dialog.
-
-`scripts/setup_dev.sh` checks the XCB runtime libraries retained for X11
-fallback compatibility. Atlas selects them unless the user chooses a different
-backend with `QT_QPA_PLATFORM`.
+Linux configuration runs before importing `PyQt6`. Atlas prefers native Wayland
+on modern desktops and inside Flatpak/Ubuntu 24.04+ AppImage builds, while
+falling back to XCB for X11-only/headless sessions, BSD/Solaris, and tiling
+window managers with XWayland. Users may always override the backend with
+`QT_QPA_PLATFORM`. AppImages bundle `libqgtk3.so` + `libgtk-3-0` for GNOME/GTK
+palette integration and isolate external host Qt plugins/GTK modules in
+`lib/environment.py`. The UI uses a normal resizable window on tiling WMs and a
+fixed-size dialog elsewhere.
 
 ## Startup and Application Flow
 
@@ -72,8 +60,8 @@ The pipeline is cancelable and runs away from the main GUI thread.
 
 `atlas.compatibility.qt` is the single Qt import boundary. Application code
 imports `QtCore`, `QtGui`, and `QtWidgets` from this module rather than from a
-specific PyQt package. The module resolves PyQt6 first, then PyQt5, and raises
-an import error only when neither binding is installed.
+specific PyQt package. The module resolves PyQt6 and raises an `ImportError`
+when it is not installed.
 
 This boundary also owns Linux environment setup that must occur before Qt is
 loaded. UI code, dialogs, threads, timers, and signals use the exported Qt
@@ -213,8 +201,8 @@ access or spanning different major FreeBSD ABI releases,
 verifies runtime compatibility (such as `compat13x`) and stages the
 application locally.
 
-Both PyInstaller specs enforce the offline packaging policy for PyQt5 and
-PyQt6 equally. They explicitly exclude Qt networking, web-engine, WebSocket,
+Both PyInstaller specs enforce the offline packaging policy for PyQt6,
+excluding Qt networking, web-engine, WebSocket,
 Bluetooth, remote-object, and related standard-library networking modules.
 After analysis, each spec rejects a build if its collected payload includes a
 blocked module or optional Qt feature binary. Qt itself may
@@ -254,7 +242,7 @@ separately.
 | `src/atlas/ui/interface.py` | Static main-dialog widgets and layout. |
 | `src/atlas/display/` | Window modes, controller, signals, dialogs. |
 | `src/atlas/backup/` | Discovery, sizing, validation, archiving. |
-| `src/atlas/lib/` | Configuration, themes, permissions, folders. |
+| `src/atlas/lib/` | Configuration, themes, chrome, env, terminal, reporting. |
 | `configs/` | Browser locations, types, and blacklist. |
 | `main.spec` | Windows PyInstaller packaging definition. |
 | `appimage.spec` | Linux onedir payload definition for AppImage. |

@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [alpha, beta, main]
+    branches: [alpha, beta, main, next]
   pull_request:
-    branches: [alpha, beta, main]
+    branches: [alpha, beta, main, next]
   schedule:
     # Monthly heartbeat test run at 00:00 UTC on the 1st of every month
     - cron: '0 0 1 * *'
@@ -27,8 +27,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          # Ubuntu 26.04 drops prebuilt Python 3.8; ruff enforces py38 via
-          # pyproject.toml while the test job runs Python 3.8 in Docker.
+          # Enforce py310 compatibility baseline matching pyproject.toml.
           python-version: "3.14"
 
       - name: Install dependencies
@@ -53,9 +52,9 @@ jobs:
       - name: Build Docker image
         run: |
           IMAGES=(
-            "mcr.microsoft.com/mirror/docker/library/python:3.8-slim"
-            "docker.io/library/python:3.8-slim"
-            "public.ecr.aws/docker/library/python:3.8-slim"
+            "mcr.microsoft.com/mirror/docker/library/python:3.12-slim"
+            "docker.io/library/python:3.12-slim"
+            "public.ecr.aws/docker/library/python:3.12-slim"
           )
           BUILT=false
           for img in "${IMAGES[@]}"; do
@@ -83,13 +82,9 @@ jobs:
         run: docker run --rm --network none atlas-tests
 
   test-windows:
-    name: Windows (${{ matrix.qt }})
+    name: Windows (PyQt6)
     runs-on: windows-latest
     needs: lint
-    strategy:
-      fail-fast: false
-      matrix:
-        qt: [pyqt6, pyqt5]
 
     steps:
       - name: Checkout repository
@@ -102,18 +97,12 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install PyQt6 dependencies
-        if: matrix.qt == 'pyqt6'
+      - name: Install dependencies
         shell: cmd
         run: python -m pip install --upgrade pip && pip install -e ".[dev]"
-
-      - name: Install PyQt5 dependencies
-        if: matrix.qt == 'pyqt5'
-        shell: cmd
-        run: python -m pip install --upgrade pip && pip install --no-deps -e . && pip install "pytest>=7.0" "pytest-qt>=4.0" "PyQt5>=5.15"
 
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-          PYTEST_QT_API: ${{ matrix.qt }}
+          PYTEST_QT_API: pyqt6
         run: python -m pytest -q

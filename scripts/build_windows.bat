@@ -4,7 +4,7 @@ REM Atlas - Windows Release Packaging Script
 REM
 REM  - Builds portable executable using PyInstaller (main.spec)
 REM  - Optionally compiles Inno Setup installer (installer\Atlas.iss)
-REM  - 100% compatible with Windows 7, 8, 8.1, 10, and 11
+REM  - Targets Windows 10 and Windows 11 (x86_64)
 REM ============================================================================
 
 setlocal EnableDelayedExpansion
@@ -35,7 +35,7 @@ REM ---------------------------------------------------------------------------
 python --version >nul 2>&1
 if errorlevel 1 (
     echo ERROR: Python is not available on PATH or in venv.
-    echo Please install Python 3.8+ or run scripts\setup_dev.bat first.
+    echo Please install Python 3.10+ or run scripts\setup_dev.bat first.
     exit /b 1
 )
 

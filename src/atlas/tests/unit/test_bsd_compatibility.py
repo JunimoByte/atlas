@@ -252,68 +252,29 @@ def test_linux_qt_backend_keeps_xcb_for_tiling_wm() -> None:
         "DISPLAY": ":0",
         "XDG_CURRENT_DESKTOP": "Hyprland",
     }
-    with patch("sys.platform", "linux"), patch(
-        "atlas.lib.system.read_os_release",
-        return_value={"ID": "arch"},
-    ), patch.dict(os.environ, env, clear=True):
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, env, clear=True
+    ):
         qt._configure_linux_environment()
         assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
 
 
-@pytest.mark.parametrize(
-    "os_release",
-    [
-        {"ID": "ubuntu", "VERSION_ID": "20.04"},
-        {"ID": "ubuntu", "VERSION_ID": "22.04"},
-        {"ID": "linuxmint", "UBUNTU_CODENAME": "jammy", "VERSION_ID": "21.3"},
-        {"ID": "debian", "VERSION_ID": "12"},
-        {"ID": "fedora", "VERSION_ID": "39"},
-    ],
-)
-def test_linux_qt_backend_keeps_xcb_on_legacy_distros(
-    os_release: dict,
-) -> None:
-    """Verify older Linux distros keep xcb on XWayland sessions."""
-    env = {
-        "WAYLAND_DISPLAY": "wayland-0",
-        "DISPLAY": ":0",
-        "XDG_CURRENT_DESKTOP": "ubuntu:GNOME",
-    }
-    with patch("sys.platform", "linux"), patch(
-        "atlas.lib.system.read_os_release", return_value=os_release
-    ), patch.dict(os.environ, env, clear=True):
-        qt._configure_linux_environment()
-        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
-
-
-@pytest.mark.parametrize(
-    "os_release",
-    [
-        {"ID": "cachyos"},
-        {"ID": "ubuntu", "VERSION_ID": "24.04"},
-        {"ID": "ubuntu", "VERSION_ID": "26.04"},
-        {"ID": "debian", "VERSION_ID": "13"},
-        {"ID": "fedora", "VERSION_ID": "41"},
-    ],
-)
-def test_linux_qt_backend_allows_wayland_on_modern_distros(
-    os_release: dict,
-) -> None:
-    """Verify modern non-tiling Wayland distros do not force xcb."""
+def test_linux_qt_backend_prefers_wayland_on_modern_desktops() -> None:
+    """Verify non-tiling Wayland desktops do not force xcb."""
     env = {
         "WAYLAND_DISPLAY": "wayland-0",
         "DISPLAY": ":0",
         "XDG_CURRENT_DESKTOP": "KDE",
     }
-    with patch("sys.platform", "linux"), patch(
-        "atlas.lib.system.read_os_release", return_value=os_release
-    ), patch.dict(os.environ, env, clear=True):
+    with patch("sys.platform", "linux"), patch.dict(
+        os.environ, env, clear=True
+    ):
         qt._configure_linux_environment()
         assert os.environ.get("QT_QPA_PLATFORM") is None
 
 
-def test_linux_frozen_binary_uses_xcb_and_gdk_x11_on_wayland() -> None:
-    """Verify frozen Ubuntu 20.04 builds force xcb and GDK_BACKEND=x11."""
+def test_linux_frozen_binary_prefers_wayland_on_ubuntu_24_plus() -> None:
+    """Verify frozen Ubuntu 24.04+ builds prefer Wayland without GDK hacks."""
     env = {
         "WAYLAND_DISPLAY": "wayland-0",
         "DISPLAY": ":0",
@@ -321,14 +282,11 @@ def test_linux_frozen_binary_uses_xcb_and_gdk_x11_on_wayland() -> None:
     }
     with patch("sys.platform", "linux"), patch.object(
         qt.sys, "frozen", True, create=True
-    ), patch(
-        "atlas.lib.system.read_os_release",
-        return_value={"ID": "ubuntu", "VERSION_ID": "26.04"},
     ), patch.dict(os.environ, env, clear=True):
         qt._configure_frozen_linux_environment()
         qt._configure_linux_environment()
-        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
-        assert os.environ.get("GDK_BACKEND") == "x11"
+        assert os.environ.get("QT_QPA_PLATFORM") is None
+        assert os.environ.get("GDK_BACKEND") is None
 
 
 def test_linux_frozen_isolates_external_plugins_and_gtk_modules(
@@ -371,7 +329,7 @@ def test_linux_frozen_isolates_external_plugins_and_gtk_modules(
 
 
 def test_linux_frozen_pure_wayland_preserves_backend() -> None:
-    """Verify frozen builds avoid xcb/GDK x11 when DISPLAY is unset."""
+    """Verify frozen builds avoid forcing xcb when DISPLAY is unset."""
     env = {
         "WAYLAND_DISPLAY": "wayland-0",
         "XDG_CURRENT_DESKTOP": "GNOME",
@@ -383,21 +341,6 @@ def test_linux_frozen_pure_wayland_preserves_backend() -> None:
         qt._configure_linux_environment()
         assert os.environ.get("QT_QPA_PLATFORM") is None
         assert os.environ.get("GDK_BACKEND") is None
-
-
-def test_read_os_release_parses_and_handles_missing(tmp_path: Path) -> None:
-    """Verify os-release parser handles quoted entries and missing paths."""
-    release_file = tmp_path / "os-release"
-    release_file.write_text(
-        '# comment\nID=ubuntu\nVERSION_ID="22.04"\nUBUNTU_CODENAME=jammy\n',
-        encoding="utf-8",
-    )
-    assert system.read_os_release(str(release_file)) == {
-        "ID": "ubuntu",
-        "VERSION_ID": "22.04",
-        "UBUNTU_CODENAME": "jammy",
-    }
-    assert system.read_os_release(str(tmp_path / "missing")) == {}
 
 
 # =============================================================================

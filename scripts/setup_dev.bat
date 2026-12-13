@@ -4,7 +4,7 @@ REM Atlas dev environment setup (Windows)
 REM
 REM  - Creates/reuses a venv in the project root
 REM  - Installs dev tools (pytest, ruff, black, flake8)
-REM  - Auto-detects Python version and installs PyQt6 (Python 3.9+) or PyQt5
+REM  - Installs PyQt6 (Python 3.10+)
 REM  - Installs PyInstaller for building portable executables
 REM ============================================================================
 
@@ -22,7 +22,7 @@ if not exist "%VENV_PATH%\Scripts\activate.bat" (
     python -m venv "%VENV_PATH%"
     if errorlevel 1 (
         echo ERROR: Failed to create virtual environment.
-        echo Make sure Python 3.8+ is installed and on PATH.
+        echo Make sure Python 3.10+ is installed and on PATH.
         exit /b 1
     )
 ) else (
@@ -43,9 +43,6 @@ python -m pip install --upgrade pip --quiet
 
 REM ---------------------------------------------------------------------------
 REM 4. Install dev tools (pytest, ruff, black, flake8, pytest-qt)
-REM    Note: some tools may not support older Python versions (e.g. Python 3.8
-REM    on Windows 7). A failure here is non-fatal; Qt and the app will still
-REM    work, but linting/testing tools may be unavailable.
 REM ---------------------------------------------------------------------------
 echo Installing dev tools...
 python -m pip install --quiet -e "%PROJECT_ROOT%[dev]"
@@ -55,31 +52,13 @@ if errorlevel 1 (
 )
 
 REM ---------------------------------------------------------------------------
-REM 5. Install Qt binding
-REM    PyQt6 requires Python 3.9+. On Python 3.8 (e.g. Windows 7) we skip
-REM    straight to PyQt5 without wasting time on a doomed PyQt6 attempt.
+REM 5. Install PyQt6
 REM ---------------------------------------------------------------------------
-echo Installing Qt binding...
-for /f %%Q in ('python -c "import sys; print(1 if sys.version_info >= (3, 9) else 0)"') do set "USE_PYQT6=%%Q"
-
-if "!USE_PYQT6!"=="1" (
-    echo Python 3.9+ detected -- installing PyQt6...
-    python -m pip install --quiet "PyQt6>=6.0"
-    if errorlevel 1 (
-        echo PyQt6 failed, falling back to PyQt5...
-        python -m pip install --quiet "PyQt5>=5.15"
-        if errorlevel 1 (
-            echo ERROR: Failed to install PyQt5 fallback.
-            exit /b 1
-        )
-    )
-) else (
-    echo Python 3.8 detected (Windows 7 compatible) -- installing PyQt5 directly...
-    python -m pip install --quiet "PyQt5>=5.15"
-    if errorlevel 1 (
-        echo ERROR: Failed to install PyQt5.
-        exit /b 1
-    )
+echo Installing PyQt6...
+python -m pip install --quiet "PyQt6>=6.8"
+if errorlevel 1 (
+    echo ERROR: Failed to install PyQt6. Make sure Python 3.10+ is active.
+    exit /b 1
 )
 
 REM ---------------------------------------------------------------------------
@@ -100,7 +79,7 @@ echo ============================================================
 echo  Dev environment ready!
 echo  Venv: %VENV_PATH%
 for /f %%V in ('python -c "import sys; print(sys.version.split()[0])"') do echo  Python: %%V
-for /f %%Q in ('python -c "import importlib.util; p6=importlib.util.find_spec('PyQt6'); p5=importlib.util.find_spec('PyQt5'); print('PyQt6' if p6 else 'PyQt5' if p5 else 'None') "') do echo  Qt binding: %%Q
+for /f %%Q in ('python -c "import importlib.util; print('PyQt6' if importlib.util.find_spec('PyQt6') else 'None')"') do echo  Qt binding: %%Q
 echo ============================================================
 echo.
 echo ============================================================

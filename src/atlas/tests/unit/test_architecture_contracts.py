@@ -78,4 +78,4 @@ def test_qt_compatibility_layer_exports() -> None:
     assert hasattr(qt, "QtCore"), "qt compatibility missing QtCore"
     assert hasattr(qt, "QtGui"), "qt compatibility missing QtGui"
     assert hasattr(qt, "QtWidgets"), "qt compatibility missing QtWidgets"
-    assert getattr(qt, "QT_API") in ("PyQt6", "PyQt5"), "Invalid QT_API value"
+    assert getattr(qt, "QT_API") == "PyQt6", "Invalid QT_API value"

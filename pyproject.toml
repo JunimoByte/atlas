@@ -6,22 +6,15 @@ build-backend = "setuptools.build_meta"
 name = "atlas"
 version = "1.2"
 description = "Atlas is a browser profile backup application."
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 authors = [{ name = "JunimoByte" }]
 license = { text = "AGPL-3.0-or-later" }
 readme = "README.md"
 keywords = ["backup", "browser", "profiles"]
 dependencies = [
-    # PyQt6 requires Python 3.9+; retain PyQt5 for supported 3.8 hosts.
-    "PyQt5>=5.15; python_version < '3.9' and (platform_system == 'Windows' or platform_system == 'Darwin' or platform_system == 'Linux')",
-    "PyQt6>=6.0; python_version >= '3.9' and platform_system == 'Windows'",
-    # Keep a single macOS-compatible ceiling. PEP 508 evaluates every marker
-    # term, so comparing platform_release breaks on non-PEP-440 Linux kernels.
-    "PyQt6>=6.0,<6.7.1; python_version >= '3.9' and platform_system == 'Darwin'",
-    # Keep Qt 6.7 for the project's broad glibc 2.31 compatibility baseline.
-    "PyQt6>=6.0,<6.8; python_version >= '3.9' and platform_system == 'Linux'",
-    # BSD and Solaris obtain PyQt from their native package managers. Omitting
-    # a PyPI requirement prevents pip from attempting an unsupported build.
+    # Install PyQt6 6.8+ from PyPI on desktop OSes; BSD and Solaris supply
+    # PyQt6 via their native system package managers.
+    "PyQt6>=6.8; platform_system == 'Windows' or platform_system == 'Darwin' or platform_system == 'Linux'",
 ]
 
 classifiers = [
@@ -45,10 +38,8 @@ dev = [
     "pytest>=7.0",
     "pytest-qt>=4.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly'",
     "black>=23.0.0",
-    "flake8>=5.0.0,<7.0.0; python_version < '3.9'",
-    "flake8>=7.0.0; python_version >= '3.9'",
-    "ruff>=0.1.0,<0.5.0; python_version < '3.9' and platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
-    "ruff>=0.5.0; python_version >= '3.9' and platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
+    "flake8>=7.0.0",
+    "ruff>=0.5.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
 ]
 
 [project.scripts]
@@ -69,7 +60,7 @@ where = ["src"]
 ]
 
 [tool.ruff]
-target-version = "py38"
+target-version = "py310"
 line-length = 79
 src = ["src"]
 exclude = [
@@ -96,4 +87,4 @@ convention = "pep257"
 
 [tool.black]
 line-length = 79
-target-version = ["py38"]
+target-version = ["py310"]

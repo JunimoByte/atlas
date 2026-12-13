@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ['13.4', '14.1']
+        release: ['14.1']
 
     steps:
       - name: Check out repository
@@ -64,13 +64,11 @@ jobs:
             pkg install -y -U "${PY_FLAVOR}-pytest" \
               || { pkg install -y -U "${PY_FLAVOR}-pip" || python3 -m ensurepip --default-pip || true; python3 -m pip install --break-system-packages pytest || python3 -m pip install pytest; }
             pkg install -y -U "${PY_FLAVOR}-qt6-pyqt" \
-              || pkg install -y -U "${PY_FLAVOR}-qt5-pyqt" \
               || pkg install -y -U "${PY_FLAVOR}-PyQt6" \
-              || pkg install -y -U "${PY_FLAVOR}-PyQt5" \
               || python3 -m pip install --break-system-packages PyQt6 \
               || true
-            python3 -c "import PyQt6" 2>/dev/null || python3 -c "import PyQt5" 2>/dev/null || {
-              echo "ERROR: Failed to install PyQt6 or PyQt5 for ${PY_FLAVOR}" >&2
+            python3 -c "import PyQt6" 2>/dev/null || {
+              echo "ERROR: Failed to install PyQt6 for ${PY_FLAVOR}" >&2
               pkg search pyqt || true
               exit 1
             }

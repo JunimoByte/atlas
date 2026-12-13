@@ -19,12 +19,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Build AppImage in Ubuntu 20.04
+      - name: Build AppImage in Ubuntu 24.04
         run: |
           IMAGES=(
-            "mcr.microsoft.com/mirror/docker/library/ubuntu:20.04"
-            "docker.io/library/ubuntu:20.04"
-            "public.ecr.aws/ubuntu/ubuntu:20.04"
+            "mcr.microsoft.com/mirror/docker/library/ubuntu:24.04"
+            "docker.io/library/ubuntu:24.04"
+            "public.ecr.aws/ubuntu/ubuntu:24.04"
           )
           IMAGE=""
           for img in "${IMAGES[@]}"; do
@@ -36,7 +36,7 @@ jobs:
             echo "Failed to pull $img, trying next mirror..."
           done
           if [ -z "$IMAGE" ]; then
-            echo "Failed to pull Ubuntu 20.04 from any mirror." >&2
+            echo "Failed to pull Ubuntu 24.04 from any mirror." >&2
             exit 1
           fi
           docker run --rm \
@@ -47,7 +47,7 @@ jobs:
               set -e
               export DEBIAN_FRONTEND=noninteractive
 
-              # 1. System runtime libs, XCB dependencies & Python 3.8 toolchain
+              # 1. System runtime libs, XCB dependencies & Python 3.12 toolchain
               apt-get update
               apt-get install -y --no-install-recommends \
                 python3 \
@@ -90,15 +90,14 @@ jobs:
                 desktop-file-utils
               ldconfig
 
-              # 2. Create isolated packaging venv without dev/lint bloat while
-              # preserving PyQt6 < 6.8 for Ubuntu 20.04 / glibc 2.31.
+              # 2. Create isolated packaging venv without dev/lint bloat on
+              # Ubuntu 24.04 LTS (modern PyQt6 6.8+ & Wayland-ready GTK3/GLib).
               python3 -m venv venv
               source venv/bin/activate
               python -m pip install --upgrade pip --quiet
               python -m pip install --quiet --no-deps -e .
               python -m pip install --quiet \
-                "PyQt6>=6.0,<6.8" \
-                "PyQt6-Qt6>=6.0,<6.8" \
+                "PyQt6>=6.8" \
                 "pyinstaller>=6.0"
               python -c "import PyQt6.QtCore, PyInstaller; print(PyQt6.QtCore.PYQT_VERSION_STR)"
 

@@ -273,10 +273,7 @@ class Window(QtWidgets.QDialog):
             anim.setDuration(300)
             anim.setStartValue(current_val)
             anim.setEndValue(target)
-            curve = getattr(QtCore.QEasingCurve, "OutQuad", None)
-            if curve is None:
-                curve = QtCore.QEasingCurve.Type.OutQuad
-            anim.setEasingCurve(curve)
+            anim.setEasingCurve(QtCore.QEasingCurve.Type.OutQuad)
             anim.start()
             self._progress_anim = anim
         else:

@@ -26,10 +26,8 @@ Windows keeps its separate native icon asset.
 
 Preserve `Qt6/plugins/platformthemes` (`libqgtk3.so`) in
 `scripts/pyinstaller_common.py` and `libgtk-3-0` in
-`.github/workflows/build_linux.yml` (paired with `GDK_BACKEND=x11` and
-`QT_QPA_PLATFORM=xcb` in `src/atlas/compatibility/qt.py`): Qt 6.7 relies on
-`libqgtk3.so` on GNOME/GTK desktops to apply system dark/light palette colors
-within Fusion.
+`.github/workflows/build_linux.yml`: Qt 6 relies on `libqgtk3.so` on GNOME/GTK
+desktops to apply system dark/light palette colors within Fusion.
 
 The build script reuses an installed `appimagetool` when available. Otherwise
 it asks before downloading the official tool to `~/.local/bin`. If the user

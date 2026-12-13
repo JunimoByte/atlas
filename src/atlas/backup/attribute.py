@@ -9,7 +9,6 @@ Handles file metadata, timestamps, and permissions for ZIP archives.
 
 import logging
 import os
-import sys
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -70,41 +69,8 @@ def safe_zipinfo_date(
         return DEFAULT_DOS_DATE
 
 
-def get_windows_version() -> Optional[Tuple[int, int]]:
-    """Retrieve the major and minor Windows version.
-
-    Returns:
-        Optional[Tuple[int, int]]: The (major, minor) version tuple,
-        or None if not Windows or detection fails.
-
-    """
-    if os.name != "nt" or not hasattr(sys, "getwindowsversion"):
-        return None
-
-    try:
-        ver_info = sys.getwindowsversion()
-        return int(ver_info.major), int(ver_info.minor)
-    except Exception as error:
-        LOGGER.debug("Failed to get Windows version: {}".format(error))
-        return None
-
-
 def set_file_permissions(st_mode: int) -> int:
-    """Return external_attr for ZIP based on OS and Windows version.
-
-    Args:
-        st_mode (int): The file mode from os.stat.
-
-    Returns:
-        int: The external attribute integer for ZipInfo.
-
-    """
-    windows_ver = get_windows_version()
-    if windows_ver:
-        major, minor = windows_ver
-        # Keep Windows 7/Vista fallback (<= 6.1) for legacy ZIP compatibility.
-        if major < 6 or (major == 6 and minor <= 1):
-            return 0o600 << 16
+    """Return external_attr for ZIP archives from file mode bits."""
     return st_mode << 16
 
 

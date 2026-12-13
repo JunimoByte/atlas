@@ -78,21 +78,21 @@ def test_runtime_markers_handle_non_pep440_kernel_releases() -> None:
     """Dependency selection cannot parse Linux kernel strings as versions."""
     requirements = _runtime_requirements()
 
-    linux_py38 = {
+    linux_py310 = {
         requirement.name
         for requirement in requirements
         if requirement.marker
-        and requirement.marker.evaluate(_environment("Linux", "3.8"))
+        and requirement.marker.evaluate(_environment("Linux", "3.10"))
     }
-    linux_py39 = {
+    linux_py312 = {
         requirement.name
         for requirement in requirements
         if requirement.marker
-        and requirement.marker.evaluate(_environment("Linux", "3.9"))
+        and requirement.marker.evaluate(_environment("Linux", "3.12"))
     }
 
-    assert linux_py38 == {"PyQt5"}
-    assert linux_py39 == {"PyQt6"}
+    assert linux_py310 == {"PyQt6"}
+    assert linux_py312 == {"PyQt6"}
 
 
 def test_bsd_and_solaris_have_no_pypi_qt_runtime_requirement() -> None:

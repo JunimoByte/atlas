@@ -24,21 +24,18 @@ begin.
 
 ## Platform and Kernel Compatibility
 
-Atlas supports Windows (NT), Linux (glibc 2.31+), BSD, and Solaris kernels.
-Ubuntu 20.04 LTS is the recommended Linux build baseline because its older
-userspace maximizes compatibility with newer Linux desktop systems. For BSD
-systems, compiling on FreeBSD 13+ or GhostBSD 22+ is recommended, with path
-mappings and testing covering OpenBSD, NetBSD, and DragonFly BSD. Solaris 11 /
-SunOS / Illumos profiles are supported natively and verified via CI.
+Atlas supports Windows 10 and 11, Linux (Ubuntu 24.04 LTS+ / glibc 2.39+), BSD,
+and Solaris kernels. Ubuntu 24.04 LTS is the recommended Linux AppImage build
+baseline for modern Qt 6.8+ and GTK 3.24.41+ compatibility. For BSD systems,
+compiling on FreeBSD 14+ or GhostBSD is recommended, with path mappings and
+testing covering OpenBSD, NetBSD, and DragonFly BSD. Solaris 11 / SunOS /
+Illumos profiles are supported natively.
 
-`compatibility/qt.py` uses the XWayland/XCB backend on Linux for stable
-decorations and window flags, including on tiling window managers. Users may
-explicitly select a backend with `QT_QPA_PLATFORM`.
-
-Before Python dependencies or PyInstaller are installed,
-`scripts/setup_dev.sh` verifies the XCB runtime libraries used for X11 fallback
-compatibility. Atlas selects XCB unless the user explicitly requests a
-different backend with `QT_QPA_PLATFORM`.
+`compatibility/qt.py` prefers native Wayland when `WAYLAND_DISPLAY` is set
+(across Flatpak, Ubuntu 24.04+ AppImage, and native Linux desktops) and falls
+back safely to `xcb` on X11-only sessions, headless environments, BSD/Solaris,
+and tiling window managers with XWayland. Users may always override the
+backend explicitly with `QT_QPA_PLATFORM`.
 
 Packaging pipelines produce standalone, platform-tailored releases:
 
@@ -253,17 +250,17 @@ window.
 ---
 
 ### Compatibility (`src/atlas/compatibility`)
-Unified Qt compatibility layer and pre-Qt environment configuration.
+Unified PyQt6 compatibility layer and pre-Qt environment configuration.
 
 #### `compatibility/qt.py`
-Abstracts PyQt6 / PyQt5 runtime resolution and desktop backend setup.
+Binds `PyQt6` and configures POSIX/Wayland backend selection.
 
-- **`QT_API`** — String identifying the active Qt binding (`"PyQt6"` or
-  `"PyQt5"`).
-- **`_configure_frozen_linux_environment()`** — Suppresses GIO module
-  mismatch errors and AT-SPI accessibility warnings in frozen binaries.
-- **`_configure_linux_environment()`** — Default platform backend setup
-  (enforces `xcb` unless overridden by `QT_QPA_PLATFORM`).
+- **`QT_API`** — String identifying the active Qt binding (`"PyQt6"`).
+- **`_configure_frozen_linux_environment()`** — Isolates external Qt plugin
+  paths, GIO/GTK modules, and AT-SPI warnings in frozen binaries.
+- **`_configure_linux_environment()`** — Prefers native Wayland on modern
+  desktops, sets `QT_QPA_PLATFORMTHEME=kde` inside KDE Flatpaks, and falls back
+  to `xcb` on X11/tiling WMs/BSD.
 
 ---
 
@@ -472,11 +469,8 @@ ZIP entry metadata management.
   timestamp and platform-appropriate permissions.
 - **`safe_zipinfo_date(file_path)`** — Clamps file mtime to the ZIP-legal range
   (1980–2107).
-- **`set_file_permissions(st_mode)`** — Returns `external_attr` for the
-  ZipInfo. On Windows Vista (major < 6 or minor ≤ 1), uses a fixed `0o600`
-  permission to avoid legacy issues; otherwise uses the actual `st_mode`.
-- **`get_windows_version()`** — Returns `(major, minor)` from
-  `sys.getwindowsversion()` on Windows, else `None`.
+- **`set_file_permissions(st_mode)`** — Shifts POSIX `st_mode` bits into
+  ZIP `external_attr`.
 
 #### `backup/disk.py`
 Filesystem helpers for archive operations.

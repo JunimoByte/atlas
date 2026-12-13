@@ -67,33 +67,6 @@ def test_safe_zipinfo_date_missing_file() -> None:
 
 
 # =============================================================================
-# TESTS — Get windows version
-# =============================================================================
-
-
-def test_get_windows_version_returns_none_on_non_windows(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify that None is returned when not on Windows."""
-    fake_os = type("OS", (), {"name": "posix"})
-    monkeypatch.setattr(attribute, "os", fake_os)
-    assert attribute.get_windows_version() is None
-
-
-def test_get_windows_version_returns_tuple_on_windows(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify that a (major, minor) tuple is returned on Windows."""
-    fake_os = type("OS", (), {"name": "nt"})
-    monkeypatch.setattr(attribute, "os", fake_os)
-
-    fake_ver = type("V", (), {"major": 10, "minor": 0})()
-    fake_sys = type("Sys", (), {"getwindowsversion": lambda: fake_ver})
-    monkeypatch.setattr(attribute, "sys", fake_sys)
-
-    assert attribute.get_windows_version() == (10, 0)
-
-
 # =============================================================================
 # TESTS — Set file permissions
 # =============================================================================
@@ -104,22 +77,10 @@ def test_set_file_permissions_returns_int() -> None:
     assert isinstance(attribute.set_file_permissions(0o644), int)
 
 
-@pytest.mark.parametrize(
-    "win_version, mode, expected",
-    [
-        ((5, 1), 0o755, 0o600 << 16),  # Old Windows → fixed 0o600
-        ((10, 0), 0o644, 0o644 << 16),  # Modern Windows → actual mode
-    ],
-)
-def test_set_file_permissions_by_os_version(
-    monkeypatch: pytest.MonkeyPatch,
-    win_version: tuple,
-    mode: int,
-    expected: int,
-) -> None:
-    """Verify correct mode selection based on OS version."""
-    monkeypatch.setattr(attribute, "get_windows_version", lambda: win_version)
-    assert attribute.set_file_permissions(mode) == expected
+def test_set_file_permissions_shifts_mode() -> None:
+    """Verify POSIX mode bits are shifted into ZIP external_attr."""
+    assert attribute.set_file_permissions(0o755) == (0o755 << 16)
+    assert attribute.set_file_permissions(0o644) == (0o644 << 16)
 
 
 # =============================================================================

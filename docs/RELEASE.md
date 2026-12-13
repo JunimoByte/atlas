@@ -109,7 +109,7 @@ Release workflows do **not** run on routine commits to keep developer CI fast (~
 
 To build the Windows executable and installer locally:
 
-1. Run the 1-click packaging script (compatible with Windows 7 through 11):
+1. Run the 1-click packaging script (Windows 10 and 11):
    ```cmd
    scripts\build_windows.bat
    ```

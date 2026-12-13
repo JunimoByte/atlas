@@ -19,13 +19,12 @@ up not just standard releases, but also:
 
 ### 🖥️ Cross-Platform Kernel & OS Compatibility
 Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
-*   **Windows (NT Kernel)**: 7, 8, 10, 11.
-*   **Linux (Linux Kernel / glibc 2.31+)**: Build portable releases on
-    Ubuntu 20.04 LTS for the broadest practical compatibility with newer
-    Linux desktop systems.
+*   **Windows (NT Kernel)**: 10 and 11.
+*   **Linux (Ubuntu 24.04+ / glibc 2.39+)**: Build portable AppImages on
+    Ubuntu 24.04 LTS alongside sandboxed Flatpaks (`org.kde.Platform`).
 *   **BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD)**: Native
     support with automated `.pkg` generation (recommended to compile on
-    FreeBSD 13+ or GhostBSD 22+) and cross-BSD path mappings.
+    FreeBSD 14+ or GhostBSD) and cross-BSD path mappings.
 *   **Solaris / SunOS / Illumos**: Native profile support for Firefox and
     SeaMonkey with continuous integration verification on Solaris 11.
 *   **macOS (Darwin)**: Profile paths mapped across Chromium and Gecko
@@ -33,15 +32,13 @@ Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
 
 ### Linux and BSD Desktop Compatibility
 
-Atlas uses Qt's XWayland/XCB backend on Unix-like platforms, including in
-Wayland sessions. This is intentional: it provides more consistent Qt
-theming, window decorations, and behavior across the desktop environments
-commonly used from Ubuntu 20.04 LTS onward, as well as on FreeBSD-based
-systems.
+Atlas prefers native Wayland across modern Linux desktops (Flatpak, Ubuntu
+24.04+ AppImage, and native installs), while keeping safe `xcb` fallback for
+X11-only sessions, headless environments, BSD/Solaris, and tiling window
+managers with XWayland.
 
 The Linux development setup checks for the required XCB libraries and asks
-before installing missing dependencies. It stops if the compatibility layer is
-unavailable, preventing a portable build that may not start on another system.
+before installing missing dependencies so X11 fallback remains intact.
 
 ### 📦 Multi-Platform Packaging Architecture
 Atlas packages its Python application and Qt resources into self-contained

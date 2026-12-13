@@ -11,8 +11,8 @@ import sysconfig
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 # Keep "Qt6/plugins/platformthemes" (specifically libqgtk3.so paired with
-# libgtk-3-0 in build_linux.yml and GDK_BACKEND=x11 in compatibility/qt.py):
-# Qt 6.7 on GNOME relies on libqgtk3.so for system dark/light palette colors.
+# libgtk-3-0 in build_linux.yml): Qt 6 relies on libqgtk3.so on GNOME/GTK
+# desktops for system dark/light palette colors.
 _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/styles",
     "Qt6/plugins/platformthemes",
@@ -238,16 +238,11 @@ def collect_bsd_extra_paths(spec_name: str) -> List[str]:
 
 
 def detect_qt_binding(spec_name: str) -> Tuple[str, str]:
-    """Return ``(active_qt, excluded_qt)`` based on installed bindings."""
-    try:
-        import PyQt6.QtCore  # noqa: F401
+    """Verify PyQt6 is installed and return ``('PyQt6', 'PyQt5')``."""
+    import PyQt6.QtCore  # noqa: F401
 
-        active_qt, excluded_qt = "PyQt6", "PyQt5"
-    except ImportError:
-        active_qt, excluded_qt = "PyQt5", "PyQt6"
-
-    print(f"{spec_name}: bundling {active_qt}, excluding {excluded_qt}")
-    return active_qt, excluded_qt
+    print(f"{spec_name}: bundling PyQt6, excluding PyQt5")
+    return "PyQt6", "PyQt5"
 
 
 def collect_submodules(package_name: str) -> List[str]:
@@ -268,18 +263,16 @@ def collect_submodules(package_name: str) -> List[str]:
 
 
 def collect_datas(
-    active_qt: str, collect_data_files_fn: Callable[..., List[Tuple[str, str]]]
+    _active_qt: str,
+    collect_data_files_fn: Callable[..., List[Tuple[str, str]]],
 ) -> List[Tuple[str, str]]:
-    """Collect application assets, configs, and optional Qt6 plugin dirs."""
+    """Collect application assets, configs, and PyQt6 plugin dirs."""
     datas: List[Tuple[str, str]] = [
         ("assets/icons/*", "assets/icons"),
         ("assets/images/*", "assets/images"),
         ("configs/*", "configs"),
         ("pyproject.toml", "."),
     ]
-    if active_qt != "PyQt6":
-        return datas
-
     for subdir in _QT6_PLUGIN_SUBDIRS:
         try:
             datas += collect_data_files_fn("PyQt6", subdir=subdir)

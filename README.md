@@ -7,7 +7,7 @@
       <img src="https://github.com/JunimoByte/atlas/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status">
     </a>
     <a href="https://www.python.org/">
-      <img src="https://img.shields.io/badge/python-3.8%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.8+">
+      <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.10+">
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg" alt="License: AGPL-3.0-or-later">
@@ -30,8 +30,9 @@ never writing to any browser directory.
   read-only mode and are never modified, written to, or altered.
 - **Headless & Automation Ready:** Full graphical interface and headless
   CLI mode (`--cli`) with cron-safe logging.
-- **Cross-Platform:** Native support for Windows (7 through 11), Linux
-  (glibc 2.31+), and BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD).
+- **Cross-Platform:** Native support for Windows (10 and 11), Linux
+  (Ubuntu 24.04+ / glibc 2.39+), and BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD,
+  DragonFly BSD).
 
 ## Privacy & Offline Guarantee
 

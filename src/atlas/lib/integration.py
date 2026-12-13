@@ -46,9 +46,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _queued_connection_type() -> object:
-    """Return the Qt queued-connection enum for either supported binding."""
-    connection_type = getattr(QtCore.Qt, "ConnectionType", QtCore.Qt)
-    return connection_type.QueuedConnection
+    """Return the Qt queued-connection enum."""
+    return QtCore.Qt.ConnectionType.QueuedConnection
 
 
 class _OpenFolderWarningDispatcher(QtCore.QObject):

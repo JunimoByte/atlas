@@ -280,7 +280,7 @@ install_dev_tools() {
 
 # -----------------------------------------------------------------------------
 # STEP 5 — Qt binding
-# Linux/macOS: install via pip (PyQt6 first, PyQt5 fallback).
+# Linux/macOS: install PyQt6 via pip.
 # BSD/Solaris: PyQt comes from the native package manager. Verify it is visible
 #              rather than asking pip to compile an unsupported source build.
 # -----------------------------------------------------------------------------
@@ -297,43 +297,20 @@ install_qt_binding() {
 }
 
 _has_qt_binding() {
-    python -c "import PyQt6.QtCore" 2>/dev/null || \
-        python -c "import PyQt5.QtCore" 2>/dev/null
+    python -c "import PyQt6.QtCore" 2>/dev/null
 }
 
 _install_qt_pip() {
-    local qt_pkgs=("PyQt6>=6.0")
-
-    # The editable install normally supplies Qt from pyproject.toml. Do not
-    # replace its platform-specific compatibility cap with a newer release.
+    # The editable install normally supplies PyQt6>=6.8 from pyproject.toml.
     if _has_qt_binding; then
-        echo "Qt binding already installed."
+        echo "PyQt6 already installed."
         return 0
     fi
 
-    # Keep Qt 6.7 for the Ubuntu 20.04 compatibility baseline used for Linux
-    # releases.
-    if [[ "$OSTYPE" == linux* ]]; then
-        qt_pkgs=("PyQt6>=6.0,<6.8" "PyQt6-Qt6>=6.0,<6.8")
-    elif is_macos; then
-        local mac_ver
-        mac_ver=$(_macos_major_version)
-        if [[ -n "$mac_ver" && "$mac_ver" -lt 11 ]]; then
-            # PyQt 6.7.1 drops macOS 10.14 and 10.15.
-            qt_pkgs=("PyQt6>=6.0,<6.7.1" "PyQt6-Qt6>=6.0,<6.7.1")
-        elif [[ -n "$mac_ver" && "$mac_ver" -lt 13 ]]; then
-            # Qt 6.8+ drops support for macOS 12 and older.
-            qt_pkgs=("PyQt6>=6.0,<6.8" "PyQt6-Qt6>=6.0,<6.8")
-        fi
-    fi
-
-    if ! python -m pip install --quiet "${qt_pkgs[@]}"; then
-        echo "PyQt6 unavailable, trying PyQt5..."
-        python -m pip install --quiet "PyQt5>=5.15" || {
-            echo "ERROR: Failed to install PyQt5 fallback."
-            return 1 2>/dev/null || exit 1
-        }
-    fi
+    python -m pip install --quiet "PyQt6>=6.8" || {
+        echo "ERROR: Failed to install PyQt6."
+        return 1 2>/dev/null || exit 1
+    }
 }
 
 _install_qt_bsd() {
@@ -428,11 +405,7 @@ try:
     import PyQt6.QtCore
     print(' Qt:     PyQt6', PyQt6.QtCore.PYQT_VERSION_STR)
 except ImportError:
-    try:
-        import PyQt5.QtCore
-        print(' Qt:     PyQt5', PyQt5.QtCore.PYQT_VERSION_STR)
-    except ImportError:
-        pass
+    pass
 "
     echo "============================================================"
     echo ""

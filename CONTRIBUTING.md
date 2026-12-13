@@ -31,7 +31,7 @@ When suggesting features, please include:
 - A clear description of the problem
 - The desired outcome
 - Example workflow
-- Platform relevance (Windows 7, modern Linux, etc.)
+- Platform relevance (Windows 10/11, modern Linux Wayland/X11, etc.)
 
 Atlas prioritizes:
 
@@ -67,10 +67,10 @@ Atlas development follows:
 - **PEP 257** for docstrings
 - Modular architecture principles
 - Clear separation of UI and pipeline logic
-- Backward compatibility constraints (Windows 7 → Windows 11, Linux
-  (glibc 2.31+), FreeBSD 13+ / GhostBSD 22+, OpenBSD, NetBSD, DragonFly BSD,
+- Platform baseline constraints (Windows 10 / 11, Linux Ubuntu 24.04+ /
+  glibc 2.39+, FreeBSD 14+ / GhostBSD, OpenBSD, NetBSD, DragonFly BSD,
   Solaris 11 / SunOS / Illumos)
-- Linux desktop compatibility through the required XWayland/XCB backend
+- Linux desktop compatibility prioritizing native Wayland with safe XCB fallback
 
 These standards guide long-term maintainability.
 
