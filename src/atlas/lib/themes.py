@@ -339,8 +339,13 @@ class WindowsThemer:
                 LOGGER.debug("Could not apply windows11 style: %s", error)
 
         hints = QtGui.QGuiApplication.styleHints()
-        if hints and hasattr(hints, "setColorScheme"):
-            hints.setColorScheme(QtCore.Qt.ColorScheme.Unknown)
+        color_scheme = getattr(QtCore.Qt, "ColorScheme", None)
+        if (
+            hints
+            and hasattr(hints, "setColorScheme")
+            and color_scheme is not None
+        ):
+            hints.setColorScheme(color_scheme.Unknown)
 
         window.setStyleSheet("")
         WindowsChromeManager.apply_chrome(window, dark)
