@@ -31,9 +31,9 @@ Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
 
 ### Linux and BSD Desktop Compatibility
 
-Atlas prefers native Wayland across modern Linux desktops (Flatpak and native
+Atlas prefers native Wayland across Linux desktops (Flatpak and native
 installs), while keeping safe `xcb` fallback for X11-only sessions, headless
-environments, BSD/Solaris, and tiling window managers with XWayland.
+environments, and BSD/Solaris with XWayland.
 
 The Linux development setup checks for the required XCB libraries and asks
 before installing missing dependencies so X11 fallback remains intact.

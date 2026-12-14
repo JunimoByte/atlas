@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from atlas.backup import archive as Archive  # noqa: N812
-from atlas.lib import integration, system
+from atlas.lib import integration
 
 # =============================================================================
 # FIXTURES
@@ -362,45 +362,6 @@ def test_run_linux_open_all_fail(
 
     result = integration._run_linux_open(temp_folder)
     assert result is False
-
-
-def test_is_tiling_window_manager_swaysock(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify True when SWAYSOCK is present on Linux."""
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setenv("SWAYSOCK", "/run/user/1000/sway-ipc.sock")
-    assert system.is_tiling_window_manager() is True
-
-
-def test_is_tiling_window_manager_session(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify True when session desktop names a tiling WM."""
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.delenv("SWAYSOCK", raising=False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "i3")
-    assert system.is_tiling_window_manager() is True
-
-
-def test_is_tiling_window_manager_false(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify False on floating desktops like GNOME or KDE."""
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.delenv("SWAYSOCK", raising=False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
-    monkeypatch.delenv("XDG_SESSION_DESKTOP", raising=False)
-    monkeypatch.delenv("DESKTOP_SESSION", raising=False)
-    assert system.is_tiling_window_manager() is False
-
-
-def test_is_tiling_window_manager_non_linux(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify False on non-Linux platforms."""
-    monkeypatch.setattr(sys, "platform", "win32")
-    assert system.is_tiling_window_manager() is False
 
 
 def test_run_linux_open_timeout_fallback(

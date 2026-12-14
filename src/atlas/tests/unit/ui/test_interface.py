@@ -121,7 +121,6 @@ def test_linux_uses_resizable_window_type_for_wm_tiling(
     from atlas.compatibility.qt import QtCore
 
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("atlas.lib.themes._is_tiling_wm", lambda: False)
 
     ui_dialog.setup_ui(mock_window)
 
@@ -129,6 +128,26 @@ def test_linux_uses_resizable_window_type_for_wm_tiling(
     assert win_type == QtCore.Qt.WindowType.Window
     assert mock_window.maximumWidth() > 407
     assert mock_window.maximumHeight() > 290
+
+
+def test_windows_uses_fixed_dialog(
+    monkeypatch: pytest.MonkeyPatch,
+    ui_dialog: UiDialog,
+    mock_window: QtWidgets.QWidget,
+) -> None:
+    """Windows retains a fixed-size Dialog window."""
+    from atlas.compatibility.qt import QtCore
+
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    ui_dialog.setup_ui(mock_window)
+
+    win_type = mock_window.windowFlags() & QtCore.Qt.WindowType.WindowType_Mask
+    assert win_type == QtCore.Qt.WindowType.Dialog
+    assert (mock_window.maximumWidth(), mock_window.maximumHeight()) == (
+        407,
+        290,
+    )
 
 
 # =============================================================================

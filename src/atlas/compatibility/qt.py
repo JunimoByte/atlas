@@ -25,7 +25,6 @@ from atlas.lib.system import (
     is_flatpak,
     is_kde_session,
     is_posix_desktop,
-    is_tiling_window_manager,
 )
 
 # =============================================================================
@@ -74,21 +73,16 @@ def _configure_frozen_linux_environment() -> None:
 def _should_use_xcb_default() -> bool:
     """Return True when XCB should be selected as the default Qt backend.
 
-    Prefers native Wayland on modern Linux desktops (both native and
-    Flatpak builds) as well as pure-Wayland sessions without ``DISPLAY``.
-    Falls back to ``xcb`` for X11-only or headless sessions, non-Linux
-    POSIX systems with XWayland, and tiling window managers when
-    ``DISPLAY`` is available.
+    Prefers native Wayland whenever ``WAYLAND_DISPLAY`` is set on Linux
+    (both native and Flatpak builds) as well as pure-Wayland sessions
+    without ``DISPLAY``. Falls back to ``xcb`` for X11-only or headless
+    sessions and non-Linux POSIX systems with XWayland.
     """
-    wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
-    x11_display = bool(os.environ.get("DISPLAY"))
-    if not wayland_display:
+    if not os.environ.get("WAYLAND_DISPLAY"):
         return True
-    if not x11_display or is_flatpak():
+    if not os.environ.get("DISPLAY"):
         return False
-    if not sys.platform.startswith("linux"):
-        return True
-    return is_tiling_window_manager()
+    return not sys.platform.startswith("linux")
 
 
 def _configure_linux_environment() -> None:

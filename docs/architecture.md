@@ -32,9 +32,8 @@ Illumos profiles are supported natively.
 
 `compatibility/qt.py` prefers native Wayland when `WAYLAND_DISPLAY` is set
 (across Flatpak and native Linux desktops) and falls back safely to `xcb` on
-back safely to `xcb` on X11-only sessions, headless environments, BSD/Solaris,
-and tiling window managers with XWayland. Users may always override the
-backend explicitly with `QT_QPA_PLATFORM`.
+X11-only sessions, headless environments, and BSD/Solaris with XWayland. Users
+may always override the backend explicitly with `QT_QPA_PLATFORM`.
 
 Packaging pipelines produce standalone, platform-tailored releases:
 
@@ -250,9 +249,9 @@ Binds `PyQt6` and configures POSIX/Wayland backend selection.
 - **`QT_API`** — String identifying the active Qt binding (`"PyQt6"`).
 - **`_configure_frozen_linux_environment()`** — Isolates external Qt plugin
   paths, GIO/GTK modules, and AT-SPI warnings in frozen binaries.
-- **`_configure_linux_environment()`** — Prefers native Wayland on modern
-  desktops, sets `QT_QPA_PLATFORMTHEME=kde` inside KDE Flatpaks, and falls back
-  to `xcb` on X11/tiling WMs/BSD.
+- **`_configure_linux_environment()`** — Prefers native Wayland on Linux,
+  sets `QT_QPA_PLATFORMTHEME=kde` inside KDE Flatpaks, and falls back to `xcb`
+  on X11 and BSD/Solaris.
 
 ---
 
@@ -303,9 +302,8 @@ Cross-platform theming, Windows DWM chrome integration, and resource loading.
   DWM immersive dark mode, rounded corners, and Mica backdrops with legacy
   stylesheet fallbacks.
 - **`ImageManager`** — Resolves asset paths under `assets/` with directory
-  traversal protection; handles `apply_backdrop()` and `apply_icon()`.
-- **`_is_tiling_wm()`** — Compatibility helper checking for tiling window
-  managers to adapt window constraints and backdrops.
+  traversal protection; handles `apply_backdrop()` (Windows/macOS only) and
+  `apply_icon()`.
 
 #### `lib/directories.py`
 Cross-platform user directory resolution.
@@ -335,7 +333,6 @@ User-facing operating system integration and desktop environment detection.
   GLib environment overrides; restores `LD_LIBRARY_PATH` from
   `LD_LIBRARY_PATH_ORIG`.
 - **`_is_kde()`** — Authoritative KDE Plasma desktop session detection.
-- **`_is_tiling_window_manager()`** — Authoritative tiling WM detection.
 
 #### `lib/permissions.py`
 Ensures the application runs without elevated privileges.

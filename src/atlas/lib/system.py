@@ -5,9 +5,8 @@ Centralized system identification and OS string normalization.
 
 import os
 import platform
-import re
 import sys
-from typing import Set, Tuple
+from typing import Tuple
 
 POSIX_PLATFORMS: Tuple[str, ...] = (
     "linux",
@@ -18,44 +17,10 @@ POSIX_PLATFORMS: Tuple[str, ...] = (
     "sunos",
 )
 
-_TILING_WINDOW_MANAGERS: Set[str] = {
-    "amethyst",
-    "awesome",
-    "berry",
-    "bspwm",
-    "cage",
-    "dwl",
-    "dwm",
-    "exwm",
-    "herbstluftwm",
-    "hyprland",
-    "i3",
-    "leftwm",
-    "lspwm",
-    "niri",
-    "notched",
-    "qtile",
-    "ratpoison",
-    "river",
-    "spectrwm",
-    "stumpwm",
-    "sway",
-    "wingo",
-    "worm",
-    "xmonad",
-}
-
 _LINUX_SESSION_VARIABLES: Tuple[str, ...] = (
     "XDG_CURRENT_DESKTOP",
     "XDG_SESSION_DESKTOP",
     "DESKTOP_SESSION",
-)
-
-_TILING_WM_ENV_VARS: Tuple[str, ...] = (
-    "SWAYSOCK",
-    "I3SOCK",
-    "HYPRLAND_INSTANCE_SIGNATURE",
-    "BSPWM_SOCKET",
 )
 
 
@@ -137,24 +102,6 @@ def is_posix_desktop() -> bool:
 def is_flatpak() -> bool:
     """Return True when running inside a Flatpak sandbox."""
     return bool(os.environ.get("FLATPAK_ID"))
-
-
-def _matches_tiling_wm(raw_name: str) -> bool:
-    """Return True if any alphanumeric token names a known tiling WM."""
-    tokens = set(re.split(r"[^a-z0-9]+", raw_name.lower()))
-    return any(wm in tokens for wm in _TILING_WINDOW_MANAGERS)
-
-
-def is_tiling_window_manager() -> bool:
-    """Return True if the current POSIX session is a known tiling WM."""
-    if not is_posix_desktop():
-        return False
-    if any(os.environ.get(var) for var in _TILING_WM_ENV_VARS):
-        return True
-    session = " ".join(
-        os.environ.get(v, "").lower() for v in _LINUX_SESSION_VARIABLES
-    )
-    return _matches_tiling_wm(session)
 
 
 def is_kde_session() -> bool:

@@ -245,8 +245,8 @@ def test_linux_flatpak_non_kde_leaves_platformtheme_unset() -> None:
         assert os.environ.get("QT_QPA_PLATFORMTHEME") is None
 
 
-def test_linux_qt_backend_keeps_xcb_for_tiling_wm() -> None:
-    """Verify tiling WMs with XWayland preserve the xcb default."""
+def test_linux_qt_backend_prefers_wayland_across_compositors() -> None:
+    """Verify Wayland tiling compositors use native Wayland on Linux."""
     env = {
         "WAYLAND_DISPLAY": "wayland-0",
         "DISPLAY": ":0",
@@ -256,7 +256,7 @@ def test_linux_qt_backend_keeps_xcb_for_tiling_wm() -> None:
         os.environ, env, clear=True
     ):
         qt._configure_linux_environment()
-        assert os.environ.get("QT_QPA_PLATFORM") == "xcb"
+        assert os.environ.get("QT_QPA_PLATFORM") is None
 
 
 def test_linux_qt_backend_prefers_wayland_on_modern_desktops() -> None:
@@ -362,11 +362,3 @@ def test_bsd_open_folder_platform_dispatches_posix(tmp_path: Path) -> None:
         target_fn = mock_thread.call_args[1]["target"]
         target_fn()
         mock_run.assert_called_once_with(target)
-
-
-def test_bsd_tiling_wm_detection() -> None:
-    """Verify tiling window manager detection on BSD via SWAYSOCK."""
-    with patch("sys.platform", "freebsd14"), patch.dict(
-        os.environ, {"SWAYSOCK": "/tmp/sway-ipc.sock"}
-    ):
-        assert system.is_tiling_window_manager() is True

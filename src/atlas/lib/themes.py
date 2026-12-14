@@ -170,13 +170,10 @@ class ImageManager:
     @classmethod
     def apply_backdrop(cls, element) -> None:
         """Set a backdrop image to a widget."""
-        if sys.platform.startswith("linux"):
-            LOGGER.debug("Linux platform detected. Backdrop disabled.")
-            return
+        from atlas.lib.system import is_posix_desktop
 
-        from atlas.lib.system import is_tiling_window_manager
-        if is_tiling_window_manager():
-            LOGGER.info("Tiling WM detected. Backdrop disabled.")
+        if is_posix_desktop():
+            LOGGER.debug("POSIX desktop detected. Backdrop disabled.")
             return
         try:
             image_path = cls.resource_path("images/Backdrop.png")
@@ -285,9 +282,3 @@ def icon(window) -> None:
 def backdrop(element) -> None:
     """Set a backdrop image to a widget."""
     ImageManager.apply_backdrop(element)
-
-
-def _is_tiling_wm() -> bool:
-    """Compatibility alias for UI elements."""
-    from atlas.lib.system import is_tiling_window_manager
-    return is_tiling_window_manager()

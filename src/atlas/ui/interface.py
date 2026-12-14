@@ -33,14 +33,6 @@ _WINDOW_FLAGS = (
     | QtCore.Qt.WindowType.WindowMinimizeButtonHint
 )
 
-_LINUX_WINDOW_FLAGS = (
-    QtCore.Qt.WindowType.Window
-    | QtCore.Qt.WindowType.CustomizeWindowHint
-    | QtCore.Qt.WindowType.WindowTitleHint
-    | QtCore.Qt.WindowType.WindowCloseButtonHint
-    | QtCore.Qt.WindowType.WindowMinimizeButtonHint
-)
-
 _LAYOUT_MARGINS: Tuple[int, int, int, int] = (20, 10, 20, 20)
 _CARD_LAYOUT_MARGINS: Tuple[int, int, int, int] = (28, 22, 28, 24)
 _LAYOUT_SPACING: int = 6
@@ -79,26 +71,19 @@ class UiDialog:
 
         """
         try:
-            from atlas.lib.themes import _is_tiling_wm
-
             main_dialog.setObjectName("MainDialog")
 
-            if _is_tiling_wm() or sys.platform.startswith("linux"):
-                # Linux desktops and tiling WMs expect a normal, resizable
-                # window so compositors (including i3 in Flatpak) tile or
-                # maximize cleanly, with ContentContainer centering the UI.
-                main_dialog.setMinimumSize(*_WINDOW_MIN_SIZE)
-                main_dialog.resize(*_WINDOW_MIN_SIZE)
-                flags = (
-                    QtCore.Qt.WindowType.Window
-                    if _is_tiling_wm()
-                    else _LINUX_WINDOW_FLAGS
-                )
-                main_dialog.setWindowFlags(flags)
-            else:
-                # Windows / macOS use a fixed-size, custom-decorated dialog.
+            if sys.platform in ("win32", "darwin"):
+                # Windows and macOS use a fixed-size, custom-decorated dialog.
                 main_dialog.setFixedSize(*_WINDOW_MIN_SIZE)
                 main_dialog.setWindowFlags(_WINDOW_FLAGS)
+            else:
+                # POSIX desktops and tiling WMs use a normal resizable window
+                # so compositors tile or maximize cleanly, while
+                # ContentContainer centers the UI when enlarged.
+                main_dialog.setMinimumSize(*_WINDOW_MIN_SIZE)
+                main_dialog.resize(*_WINDOW_MIN_SIZE)
+                main_dialog.setWindowFlags(QtCore.Qt.WindowType.Window)
 
             self._setup_backdrop(main_dialog)
 

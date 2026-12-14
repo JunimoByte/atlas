@@ -15,11 +15,11 @@ Illumos. The supported runtime is Python 3.12 or newer with PyQt6 (6.8+);
 Flatpak (`org.kde.Platform`) is the supported Linux package distribution.
 
 Linux configuration runs before importing `PyQt6`. Atlas prefers native Wayland
-on modern desktops and inside Flatpak builds, while falling back to XCB for
-X11-only/headless sessions, BSD/Solaris, and tiling window managers with
-XWayland. Users may always override the backend with `QT_QPA_PLATFORM`.
-The UI uses a normal resizable window on tiling WMs and a fixed-size dialog
-elsewhere.
+on Linux (native and Flatpak builds), while falling back to XCB for X11-only /
+headless sessions and BSD/Solaris. Users may always override the backend with
+`QT_QPA_PLATFORM`. On POSIX systems, the UI uses a standard resizable `Window`
+with a centered bounded card so both floating DEs and tiling WMs work cleanly;
+Windows and macOS retain a fixed-size dialog.
 
 ## Startup and Application Flow
 

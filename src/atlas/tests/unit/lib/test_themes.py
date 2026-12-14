@@ -314,13 +314,10 @@ def test_resource_path_installed_prefix_fallback(
 
 
 def test_backdrop_sets_pixmap(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify that a backdrop pixmap is set on non-Linux platforms."""
+    """Verify that a backdrop pixmap is set on non-POSIX platforms."""
     mock_element = MagicMock()
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(
-        "atlas.lib.system.is_tiling_window_manager", lambda: False
-    )
     monkeypatch.setattr(
         themes.ImageManager, "resource_path", lambda x: "exists.png"
     )
@@ -341,11 +338,14 @@ def test_backdrop_sets_pixmap(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_element.setScaledContents.assert_called_once()
 
 
-def test_backdrop_skipped_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify that Linux skips loading the PNG backdrop image."""
+def test_backdrop_skipped_on_posix(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify that Linux and BSD skip loading the PNG backdrop image."""
     mock_element = MagicMock()
     monkeypatch.setattr(sys, "platform", "linux")
 
+    themes.backdrop(mock_element)
+
+    monkeypatch.setattr(sys, "platform", "freebsd14")
     themes.backdrop(mock_element)
 
     mock_element.setPixmap.assert_not_called()
