@@ -64,6 +64,22 @@ Download native executables and packages from [Releases](https://github.com/Juni
 - **Linux:** Flatpak (`.flatpak`) bundle
 - **FreeBSD:** Portable release bundle (`.tar` with installer) or native `.pkg`
 
+### Install with Flatpak (Linux)
+
+```bash
+flatpak install --user Atlas-Linux-x64.flatpak
+flatpak run io.github.junimobyte.Atlas                 # Launch GUI
+flatpak run io.github.junimobyte.Atlas --cli           # Headless backup
+flatpak run io.github.junimobyte.Atlas --cli --list    # List detected profiles
+```
+
+If you pass a custom output folder outside your Downloads directory (`-o`),
+grant Flatpak access to that path:
+
+```bash
+flatpak run --filesystem=/mnt/backups io.github.junimobyte.Atlas --cli -o /mnt/backups
+```
+
 ### Install with pip
 
 On BSD and Solaris, install PyQt from the native package manager before this
