@@ -6,7 +6,7 @@
   #define MyAppVersion ExecAndGetFirstLine("python", "-c ""import os, sys; sys.path.insert(0, os.path.abspath('../src')); from atlas.args import VERSION; print(VERSION)""", SourcePath)
 #endif
 #if MyAppVersion == ""
-  #define MyAppVersion "1.2"
+  #define MyAppVersion "1.3"
 #endif
 
 #define MyAppPublisher "JunimoByte"

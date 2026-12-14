@@ -161,11 +161,11 @@ Your Publisher ID is required in `AppxManifest.xml` (`Publisher="CN=..."`).
    ```powershell
    $kit = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64"
    & "$kit\makeappx.exe" pack /d dist/msix_store_stage `
-       /p dist/Atlas-1.2.0.0-Release.msix /o
+       /p dist/Atlas-1.3.0.0-Release.msix /o
    ```
 4. **Upload:**
    * In Partner Center > Apps > Atlas > Packages, upload
-     `dist/Atlas-1.2.0.0-Release.msix`.
+     `dist/Atlas-1.3.0.0-Release.msix`.
    * *Note: Do NOT sign the Release package locally; Microsoft signs it
      automatically with their trusted Store root upon passing certification.*
 
