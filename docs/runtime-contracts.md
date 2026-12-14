@@ -24,7 +24,7 @@ when adding a required configuration file.
 
 | Host | Binding supplied by `pip install .` |
 | --- | --- |
-| Python 3.10+ on Windows, Linux, or macOS | PyQt6 (6.8+) |
+| Python 3.12+ on Windows, Linux, or macOS | PyQt6 (6.8+) |
 | BSD and Solaris / Illumos | Native PyQt6 package, exposed with a `--system-site-packages` virtual environment |
 
 `pyproject.toml` must not compare `platform_release` with a version operator.

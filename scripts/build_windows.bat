@@ -35,7 +35,7 @@ REM ---------------------------------------------------------------------------
 python --version >nul 2>&1
 if errorlevel 1 (
     echo ERROR: Python is not available on PATH or in venv.
-    echo Please install Python 3.10+ or run scripts\setup_dev.bat first.
+    echo Please install Python 3.12+ or run scripts\setup_dev.bat first.
     exit /b 1
 )
 

@@ -11,7 +11,7 @@ user-controlled output location.
 
 Atlas targets Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), BSD
 (FreeBSD 14+/GhostBSD, OpenBSD, NetBSD, DragonFly BSD), and Solaris 11 / SunOS /
-Illumos. The supported runtime is Python 3.10 or newer with PyQt6 (6.8+);
+Illumos. The supported runtime is Python 3.12 or newer with PyQt6 (6.8+);
 Flatpak (`org.kde.Platform`) is the supported Linux package distribution.
 
 Linux configuration runs before importing `PyQt6`. Atlas prefers native Wayland

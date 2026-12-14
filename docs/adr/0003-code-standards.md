@@ -20,5 +20,5 @@ docstrings — public and private alike. This policy is configured in
 - **Tooling Support**: PEP 8 and PEP 257 are natively supported by
   standard linters (`pycodestyle`, `pydocstyle`) and major IDEs with no
   extra configuration.
-- **Python 3.10+ Baseline**: Type annotations use `typing` helpers
-  consistently across the codebase while targeting Python 3.10+.
+- **Python 3.12+ Baseline**: Type annotations use `typing` helpers
+  consistently across the codebase while targeting Python 3.12+.

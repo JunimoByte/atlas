@@ -4,7 +4,7 @@ REM Atlas dev environment setup (Windows)
 REM
 REM  - Creates/reuses a venv in the project root
 REM  - Installs dev tools (pytest, ruff, black, flake8)
-REM  - Installs PyQt6 (Python 3.10+)
+REM  - Installs PyQt6 (Python 3.12+)
 REM  - Installs PyInstaller for building portable executables
 REM ============================================================================
 
@@ -22,7 +22,7 @@ if not exist "%VENV_PATH%\Scripts\activate.bat" (
     python -m venv "%VENV_PATH%"
     if errorlevel 1 (
         echo ERROR: Failed to create virtual environment.
-        echo Make sure Python 3.10+ is installed and on PATH.
+        echo Make sure Python 3.12+ is installed and on PATH.
         exit /b 1
     )
 ) else (
@@ -57,7 +57,7 @@ REM ---------------------------------------------------------------------------
 echo Installing PyQt6...
 python -m pip install --quiet "PyQt6>=6.8"
 if errorlevel 1 (
-    echo ERROR: Failed to install PyQt6. Make sure Python 3.10+ is active.
+    echo ERROR: Failed to install PyQt6. Make sure Python 3.12+ is active.
     exit /b 1
 )
 

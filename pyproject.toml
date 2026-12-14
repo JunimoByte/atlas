@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "atlas"
 version = "1.2"
 description = "Atlas is a browser profile backup application."
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 authors = [{ name = "JunimoByte" }]
 license = { text = "AGPL-3.0-or-later" }
 readme = "README.md"
@@ -38,8 +38,8 @@ dev = [
     "pytest>=7.0",
     "pytest-qt>=4.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly'",
     "black>=23.0.0",
-    "flake8>=7.0.0",
-    "ruff>=0.5.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
+    "flake8>=7.0.0,<8.0",
+    "ruff>=0.5.0,<0.17; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
 ]
 
 [project.scripts]
@@ -60,7 +60,7 @@ where = ["src"]
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 line-length = 79
 src = ["src"]
 exclude = [
@@ -87,4 +87,4 @@ convention = "pep257"
 
 [tool.black]
 line-length = 79
-target-version = ["py310"]
+target-version = ["py312"]
