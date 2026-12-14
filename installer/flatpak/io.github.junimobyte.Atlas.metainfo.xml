@@ -5,6 +5,9 @@
   <project_license>AGPL-3.0-or-later</project_license>
   <name>Atlas</name>
   <summary>Browser profile backup utility</summary>
+  <developer id="io.github.junimobyte">
+    <name>JunimoByte</name>
+  </developer>
   <description>
     <p>
       Atlas is an offline desktop utility that backs up browser
@@ -14,10 +17,14 @@
   <launchable type="desktop-id">
     io.github.junimobyte.Atlas.desktop
   </launchable>
-  <url type="homepage">https://github.com/JunimoByte/atlas</url>
+  <url type="homepage">https://junimobyte.github.io/atlas-website/</url>
   <url type="bugtracker">https://github.com/JunimoByte/atlas/issues</url>
+  <url type="vcs-browser">https://github.com/JunimoByte/atlas</url>
   <provides>
     <binary>atlas</binary>
   </provides>
+  <releases>
+    <release version="1.2" date="2026-12-14" />
+  </releases>
   <content_rating type="oars-1.1" />
 </component>

@@ -10,3 +10,4 @@ Keywords=backup;browser;archive;snapshot;profile;
 Terminal=false
 StartupNotify=true
 StartupWMClass=atlas
+SingleMainWindow=true
