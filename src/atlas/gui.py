@@ -52,7 +52,6 @@ def run_gui(args: argparse.Namespace = None) -> int:
 
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("atlas")
-    app.setApplicationDisplayName("Atlas")
     if hasattr(app, "setDesktopFileName"):
         flatpak_id = os.environ.get("FLATPAK_ID")
         desktop_name = (
