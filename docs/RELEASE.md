@@ -12,7 +12,7 @@ Atlas adheres to **[ADR 0013: Unified Application Versioning](adr/0013-unified-a
 - **Dynamic Propagation**: 
   - Application runtime, CLI, and dynamic GUI header resolve version via [`src/atlas/args.py`](../src/atlas/args.py).
   - Inno Setup installer ([`installer/Atlas.iss`](../installer/Atlas.iss)) queries the version dynamically from Python.
-  - Linux packages (`deb`, `pkg`, `flatpak`) parse the version from `pyproject.toml`.
+  - FreeBSD `.pkg` and Linux Flatpak packages bundle `pyproject.toml` and resolve the version from it.
   - Maintainers **do not** need to edit version strings across HTML or installer templates.
 
 ---
@@ -32,7 +32,7 @@ Commit the version bump:
 ```bash
 git add pyproject.toml
 git commit -m "chore(release): bump version to 1.3"
-git push origin alpha  # or target release branch
+git push origin next  # or target release branch
 ```
 
 ---
