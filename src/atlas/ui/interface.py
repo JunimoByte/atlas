@@ -9,6 +9,7 @@ and buttons.
 # =============================================================================
 
 import logging
+import sys
 from typing import Tuple
 
 from atlas.args import VERSION
@@ -26,6 +27,14 @@ LOGGER = logging.getLogger(__name__)
 
 _WINDOW_FLAGS = (
     QtCore.Qt.WindowType.Dialog
+    | QtCore.Qt.WindowType.CustomizeWindowHint
+    | QtCore.Qt.WindowType.WindowTitleHint
+    | QtCore.Qt.WindowType.WindowCloseButtonHint
+    | QtCore.Qt.WindowType.WindowMinimizeButtonHint
+)
+
+_LINUX_WINDOW_FLAGS = (
+    QtCore.Qt.WindowType.Window
     | QtCore.Qt.WindowType.CustomizeWindowHint
     | QtCore.Qt.WindowType.WindowTitleHint
     | QtCore.Qt.WindowType.WindowCloseButtonHint
@@ -74,14 +83,20 @@ class UiDialog:
 
             main_dialog.setObjectName("MainDialog")
 
-            if _is_tiling_wm():
-                # Tiling WMs expect normal, resizable windows to tile
-                # them natively.
+            if _is_tiling_wm() or sys.platform.startswith("linux"):
+                # Linux desktops and tiling WMs expect a normal, resizable
+                # window so compositors (including i3 in Flatpak) tile or
+                # maximize cleanly, with ContentContainer centering the UI.
                 main_dialog.setMinimumSize(*_WINDOW_MIN_SIZE)
-                main_dialog.setWindowFlags(QtCore.Qt.WindowType.Window)
+                main_dialog.resize(*_WINDOW_MIN_SIZE)
+                flags = (
+                    QtCore.Qt.WindowType.Window
+                    if _is_tiling_wm()
+                    else _LINUX_WINDOW_FLAGS
+                )
+                main_dialog.setWindowFlags(flags)
             else:
-                # Traditional floating desktops use a fixed-size,
-                # custom-decorated dialog.
+                # Windows / macOS use a fixed-size, custom-decorated dialog.
                 main_dialog.setFixedSize(*_WINDOW_MIN_SIZE)
                 main_dialog.setWindowFlags(_WINDOW_FLAGS)
 
