@@ -12,8 +12,8 @@ license = { text = "AGPL-3.0-or-later" }
 readme = "README.md"
 keywords = ["backup", "browser", "profiles"]
 dependencies = [
-    # Install PyQt6 6.8+ from PyPI on desktop OSes; BSD and Solaris supply
-    # PyQt6 via their native system package managers.
+    # Install PyQt6 6.8+ from PyPI on desktop OSes; BSD supplies PyQt6
+    # via its native system package manager.
     "PyQt6>=6.8; platform_system == 'Windows' or platform_system == 'Darwin' or platform_system == 'Linux'",
 ]
 
@@ -39,7 +39,7 @@ dev = [
     "pytest-qt>=4.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly'",
     "black>=23.0.0",
     "flake8>=7.0.0,<8.0",
-    "ruff>=0.5.0,<0.17; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
+    "ruff>=0.5.0,<0.17; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly'",
 ]
 
 [project.scripts]

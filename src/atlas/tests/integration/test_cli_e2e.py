@@ -293,7 +293,7 @@ def test_cli_e2e_plain_text_mode_prints_summary_and_verify(
 
 @pytest.mark.parametrize(
     "system_name",
-    ["Linux", "FreeBSD", "OpenBSD", "DragonFly", "SunOS"],
+    ["Linux", "FreeBSD", "OpenBSD", "DragonFly"],
 )
 def test_cli_e2e_posix_platforms_end_to_end(
     tmp_path: Path,
@@ -301,7 +301,7 @@ def test_cli_e2e_posix_platforms_end_to_end(
     capsys: pytest.CaptureFixture,
     system_name: str,
 ) -> None:
-    """Exercise full POSIX CLI flow for Linux, BSDs, and Solaris."""
+    """Exercise full POSIX CLI flow for Linux and BSD systems."""
     fake_home = tmp_path / "home"
     downloads_dir = tmp_path / "xdg_downloads"
     restore_dir = tmp_path / "restore"

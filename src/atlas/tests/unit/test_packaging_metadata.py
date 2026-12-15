@@ -95,17 +95,17 @@ def test_runtime_markers_handle_non_pep440_kernel_releases() -> None:
     assert linux_py313 == {"PyQt6"}
 
 
-def test_bsd_and_solaris_have_no_pypi_qt_runtime_requirement() -> None:
-    """BSD and Solaris use native Qt packages instead of PyPI wheels."""
+def test_bsd_has_no_pypi_qt_runtime_requirement() -> None:
+    """BSD uses native Qt packages instead of PyPI wheels."""
     requirements = _runtime_requirements()
 
-    for platform_system in ("FreeBSD", "SunOS"):
+    for platform_system in ("FreeBSD", "OpenBSD"):
         active = {
             requirement.name
             for requirement in requirements
             if requirement.marker
             and requirement.marker.evaluate(
-                _environment(platform_system, "3.9")
+                _environment(platform_system, "3.12")
             )
         }
         assert active == set()

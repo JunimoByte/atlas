@@ -18,14 +18,12 @@ up not just standard releases, but also:
 > Settings) is fully backed up.
 
 ### 🖥️ Cross-Platform Kernel & OS Compatibility
-Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
+Engineered for portability across Windows, Linux, BSD, and macOS:
 *   **Windows (NT Kernel)**: 10 and 11.
 *   **Linux**: Distributed via Flatpak (`org.kde.Platform`), plus `pip install .`.
 *   **BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD)**: Native
     support with automated `.pkg` generation (recommended to compile on
     FreeBSD 14+ or GhostBSD) and cross-BSD path mappings.
-*   **Solaris / SunOS / Illumos**: Native profile support for Firefox and
-    SeaMonkey with continuous integration verification on Solaris 11.
 *   **macOS (Darwin)**: Profile paths mapped across Chromium and Gecko
     browsers.
 
@@ -33,7 +31,7 @@ Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
 
 Atlas prefers native Wayland across Linux desktops (Flatpak and native
 installs), while keeping safe `xcb` fallback for X11-only sessions, headless
-environments, and BSD/Solaris with XWayland.
+environments, and BSD with XWayland.
 
 The Linux development setup checks for the required XCB libraries and asks
 before installing missing dependencies so X11 fallback remains intact.
@@ -65,7 +63,7 @@ python -m atlas.main --version
 
 **As a Package:**
 
-On BSD and Solaris, install the matching native PyQt package before creating a
+On BSD, install the matching native PyQt package before creating a
 virtual environment with `--system-site-packages`. PyPI does not provide
 portable PyQt wheels for those systems.
 

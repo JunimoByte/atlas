@@ -36,7 +36,7 @@ Wayland is unavailable or XWayland is explicitly safer:
    sessions.
 4. **Safe XCB Fallback:** Default `QT_QPA_PLATFORM` to `"xcb"` only for
    X11-only and headless sessions (`WAYLAND_DISPLAY` unset) and non-Linux POSIX
-   systems (BSD/Solaris with `DISPLAY`).
+   systems (BSD with `DISPLAY`).
 
 ## Consequences
 

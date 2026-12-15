@@ -9,14 +9,14 @@ user-controlled output location.
 
 ## Supported Environments
 
-Atlas targets Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), BSD
-(FreeBSD 14+/GhostBSD, OpenBSD, NetBSD, DragonFly BSD), and Solaris 11 / SunOS /
-Illumos. The supported runtime is Python 3.12 or newer with PyQt6 (6.8+);
-Flatpak (`org.kde.Platform`) is the supported Linux package distribution.
+Atlas targets Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), and BSD
+(FreeBSD 14+/GhostBSD, OpenBSD, NetBSD, DragonFly BSD). The supported runtime
+is Python 3.12 or newer with PyQt6 (6.8+); Flatpak (`org.kde.Platform`) is
+the supported Linux package distribution.
 
 Linux configuration runs before importing `PyQt6`. Atlas prefers native Wayland
 on Linux (native and Flatpak builds), while falling back to XCB for X11-only /
-headless sessions and BSD/Solaris. Users may always override the backend with
+headless sessions and BSD. Users may always override the backend with
 `QT_QPA_PLATFORM`. On POSIX systems, the UI uses a standard resizable `Window`
 with a centered bounded card so both floating DEs and tiling WMs work cleanly;
 Windows and macOS retain a fixed-size dialog.
@@ -120,12 +120,10 @@ come from `configs/types.json`. `lib.browsers.verify_entries` validates and
 caches the browser list during startup, while `backup.profile` loads and caches
 the path types. Both expose their results transparently.
 
-OS keys in these configuration files (`Windows`, `Linux`, `Macos`, `BSD`,
-`SOLARIS`) are agnostic. They are mapped dynamically via
-`lib.system.normalize_os_key` to match the current platform
-(`platform.system()`), ensuring variants like GhostBSD, OpenBSD, or
-DragonFly BSD resolve correctly to `BSD`, and SunOS or Illumos resolve
-to `SOLARIS`.
+OS keys in these configuration files (`Windows`, `Linux`, `Macos`, `BSD`)
+are agnostic. They are mapped dynamically via `lib.system.normalize_os_key` to
+match the current platform (`platform.system()`), ensuring variants like
+GhostBSD, OpenBSD, or DragonFly BSD resolve correctly to `BSD`.
 
 For each configured browser, `Pipeline.scan_profiles` resolves candidate
 locations for the current operating system and verifies profile signatures.

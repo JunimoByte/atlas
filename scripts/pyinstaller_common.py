@@ -128,7 +128,6 @@ _POSIX_SYSTEM_PLATFORMS = (
     "openbsd",
     "netbsd",
     "dragonfly",
-    "sunos",
 )
 
 
@@ -203,7 +202,7 @@ def find_libpython(spec_name: str) -> List[Tuple[str, str]]:
 
 
 def collect_bsd_extra_paths(spec_name: str) -> List[str]:
-    """Return system site-packages paths needed on BSD/Solaris builds."""
+    """Return system site-packages paths needed on BSD builds."""
     extra_paths: List[str] = []
     if not sys.platform.startswith(_POSIX_SYSTEM_PLATFORMS):
         return extra_paths

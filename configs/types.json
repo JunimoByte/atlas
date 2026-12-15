@@ -47,12 +47,6 @@
             "~/.config"
         ]
     },
-    "SOLARIS": {
-        "HOME": [
-            "~",
-            "~/.config"
-        ]
-    },
     "Macos": {
         "HOME": [
             "~"

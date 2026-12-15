@@ -88,8 +88,8 @@ flatpak run --filesystem=/mnt/backups io.github.junimobyte.Atlas --cli -o /mnt/b
 
 ### Install with pip
 
-On BSD and Solaris, install PyQt from the native package manager before this
-step. PyPI does not provide portable PyQt wheels for those systems.
+On BSD, install PyQt from the native package manager before this step. PyPI
+does not provide portable PyQt wheels for BSD systems.
 
 ```bash
 pip install .

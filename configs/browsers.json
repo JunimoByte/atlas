@@ -1502,22 +1502,6 @@
                 ]
             }
         ],
-        "SOLARIS": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -3676,15 +3660,6 @@
             }
         ],
         "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/seamonkey",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "SOLARIS": [
             {
                 "Type": "HOME",
                 "Path": ".mozilla/seamonkey",

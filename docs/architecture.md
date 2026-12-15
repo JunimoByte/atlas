@@ -24,16 +24,15 @@ begin.
 
 ## Platform and Kernel Compatibility
 
-Atlas supports Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), BSD,
-and Solaris kernels. For Linux binary distribution, Flatpak (`org.kde.Platform`)
-is the sole supported Linux package format. For BSD systems, compiling on
-testing covering OpenBSD, NetBSD, and DragonFly BSD. Solaris 11 / SunOS /
-Illumos profiles are supported natively.
+Atlas supports Windows 10 and 11, Linux (Flatpak / Ubuntu 24.04 LTS+), and BSD
+kernels. For Linux binary distribution, Flatpak (`org.kde.Platform`) is the
+sole supported Linux package format. For BSD systems, testing covers FreeBSD,
+GhostBSD, OpenBSD, NetBSD, and DragonFly BSD.
 
 `compatibility/qt.py` prefers native Wayland when `WAYLAND_DISPLAY` is set
 (across Flatpak and native Linux desktops) and falls back safely to `xcb` on
-X11-only sessions, headless environments, and BSD/Solaris with XWayland. Users
-may always override the backend explicitly with `QT_QPA_PLATFORM`.
+X11-only sessions, headless environments, and BSD with XWayland. Users may
+always override the backend explicitly with `QT_QPA_PLATFORM`.
 
 Packaging pipelines produce standalone, platform-tailored releases:
 
@@ -249,7 +248,7 @@ Binds `PyQt6` and configures POSIX/Wayland backend selection.
   paths, GIO/GTK modules, and AT-SPI warnings in frozen binaries.
 - **`_configure_linux_environment()`** — Prefers native Wayland on Linux,
   sets `QT_QPA_PLATFORMTHEME=kde` inside KDE Flatpaks, and falls back to `xcb`
-  on X11 and BSD/Solaris.
+  on X11 and BSD.
 
 ---
 

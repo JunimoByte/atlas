@@ -68,8 +68,7 @@ Atlas development follows:
 - Modular architecture principles
 - Clear separation of UI and pipeline logic
 - Platform baseline constraints (Windows 10 / 11, Linux Ubuntu 24.04+ /
-  glibc 2.39+, FreeBSD 14+ / GhostBSD, OpenBSD, NetBSD, DragonFly BSD,
-  Solaris 11 / SunOS / Illumos)
+  glibc 2.39+, FreeBSD 14+ / GhostBSD, OpenBSD, NetBSD, DragonFly BSD)
 - Linux desktop compatibility prioritizing native Wayland with safe XCB fallback
 
 These standards guide long-term maintainability.

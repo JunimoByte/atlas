@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Atlas dev environment setup — Linux / macOS / BSD / Solaris
+# Atlas dev environment setup — Linux / macOS / BSD
 #
 #  Usage:  source scripts/setup_dev.sh   (from the project root)
 #
 #  - Creates/reuses a venv in the project root
 #  - Installs dev tools (pytest, black, flake8, ruff where available)
-#  - Installs Qt binding (pip on Linux/macOS; native package on BSD/Solaris)
+#  - Installs Qt binding (pip on Linux/macOS; native package on BSD)
 #  - Installs PyInstaller
 # =============================================================================
 
@@ -61,14 +61,6 @@ VENV_PATH="$PROJECT_ROOT/venv"
 is_bsd() {
     [[ "$OSTYPE" == freebsd*   || "$OSTYPE" == openbsd* || \
        "$OSTYPE" == netbsd*    || "$OSTYPE" == dragonfly* ]]
-}
-
-is_solaris() {
-    [[ "$OSTYPE" == solaris* || "$OSTYPE" == sunos* ]] && return 0
-
-    local system_name
-    system_name=$(uname -s 2>/dev/null || true)
-    [[ "$system_name" == "SunOS" || "$system_name" == "Solaris" ]]
 }
 
 is_macos() {
@@ -234,13 +226,6 @@ setup_venv() {
         fi
         echo "Using $py_bin (matches pkg PyQt version)."
         "$py_bin" -m venv --system-site-packages "$VENV_PATH"
-    elif is_solaris; then
-        # Solaris and Illumos distribute PyQt through native packages too.
-        # Expose them to the venv instead of trying to compile them with pip.
-        python3 -m venv --system-site-packages "$VENV_PATH" || {
-            echo "ERROR: Failed to create a Python virtual environment."
-            return 1 2>/dev/null || exit 1
-        }
     else
         python3 -m venv "$VENV_PATH" || {
             echo "ERROR: Failed to create venv. Install python3-venv and retry."
@@ -283,16 +268,14 @@ install_dev_tools() {
 # -----------------------------------------------------------------------------
 # STEP 5 — Qt binding
 # Linux/macOS: install PyQt6 via pip.
-# BSD/Solaris: PyQt comes from the native package manager. Verify it is visible
-#              rather than asking pip to compile an unsupported source build.
+# BSD: PyQt comes from the native package manager. Verify it is visible
+#      rather than asking pip to compile an unsupported source build.
 # -----------------------------------------------------------------------------
 install_qt_binding() {
     echo "Installing Qt binding..."
 
     if is_bsd; then
         _install_qt_bsd
-    elif is_solaris; then
-        _install_qt_solaris
     else
         _install_qt_pip
     fi
@@ -358,26 +341,6 @@ _install_qt_bsd() {
         echo "Try: pkg search qt6-pyqt"
         echo "Then install it and re-run: source \"$PROJECT_ROOT/scripts/setup_dev.sh\""
     fi
-
-    return 1 2>/dev/null || exit 1
-}
-
-_install_qt_solaris() {
-    if _has_qt_binding; then
-        echo "PyQt detected from system packages."
-        return 0
-    fi
-
-    local py_dot
-    py_dot=$(python -c 'import sys; v=sys.version_info; print(f"{v.major}.{v.minor}")')
-
-    echo "ERROR: PyQt is not visible in this environment (Python $py_dot)."
-    echo "Solaris and Illumos use native PyQt packages; pip does not provide"
-    echo "portable wheels for this setup. Install the PyQt package matching"
-    echo "your Python version with the system package manager, then re-run."
-    echo "If this venv existed before PyQt was installed, recreate it with:"
-    echo "    rm -rf \"$VENV_PATH\""
-    echo "    source \"$PROJECT_ROOT/scripts/setup_dev.sh\""
 
     return 1 2>/dev/null || exit 1
 }

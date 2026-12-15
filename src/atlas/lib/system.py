@@ -14,7 +14,6 @@ POSIX_PLATFORMS: Tuple[str, ...] = (
     "openbsd",
     "netbsd",
     "dragonfly",
-    "sunos",
 )
 
 _LINUX_SESSION_VARIABLES: Tuple[str, ...] = (
@@ -44,9 +43,6 @@ def normalize_os_key(os_name: str) -> str:
         or sys_name == "dragonfly"
     ):
         return "BSD"
-
-    if sys_name in ("sunos", "solaris", "illumos"):
-        return "SOLARIS"
 
     if sys_name in ("darwin", "macos", "mac"):
         return "Macos"
@@ -84,7 +80,7 @@ def is_junction(path_or_entry: object) -> bool:
 
 
 def is_posix_desktop() -> bool:
-    """Return True on Linux, BSD, or Solaris-compatible platforms."""
+    """Return True on Linux or BSD-compatible platforms."""
     return sys.platform.startswith(POSIX_PLATFORMS)
 
 

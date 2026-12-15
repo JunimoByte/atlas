@@ -98,7 +98,6 @@ Release workflows do **not** run on routine commits to keep developer CI fast (~
 2. Select the desired workflow in the left sidebar:
    - **Build Linux Release** (Flatpak)
    - **Build FreeBSD Release** (FreeBSD 14 & 15 `.pkg`)
-   - **Build Solaris Release** (Solaris 11.4 package)
 3. Click the **Run workflow** dropdown button on the right.
 4. Select the target branch (e.g. `alpha`, `beta`, `main`) and click **Run workflow**.
 5. Once complete, download the built packages from the workflow's **Artifacts** section.
