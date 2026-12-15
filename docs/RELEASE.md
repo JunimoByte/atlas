@@ -85,6 +85,7 @@ git push origin v1.3
 ```
 
 Pushing a `v*` tag automatically triggers the official release builds on GitHub Actions:
+- **Build macOS Release**: Compiles `Atlas.app` (`onedir` bundle) and packages `Atlas-macOS-arm64.dmg`.
 - **Build Linux Release**: Compiles `Atlas-Linux-x64.flatpak`.
 - **Build FreeBSD Release**: Compiles native FreeBSD `.pkg` packages on FreeBSD 14 and 15 runners.
 
@@ -96,6 +97,7 @@ Release workflows do **not** run on routine commits to keep developer CI fast (~
 
 1. Navigate to the repository's **Actions** tab on GitHub.
 2. Select the desired workflow in the left sidebar:
+   - **Build macOS Release** (`.dmg`)
    - **Build Linux Release** (Flatpak)
    - **Build FreeBSD Release** (FreeBSD 14 & 15 `.pkg`)
 3. Click the **Run workflow** dropdown button on the right.

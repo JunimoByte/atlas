@@ -1,0 +1,100 @@
+name: Build macOS Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,gui]"
+          pip install "pyinstaller>=6.0"
+
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q
+
+      - name: Generate macOS app icon
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          mkdir -p build/Atlas.iconset
+          python - <<'EOF'
+          from PyQt6.QtGui import QGuiApplication, QIcon
+
+          app = QGuiApplication([])
+          icon = QIcon("assets/icons/Icon.svg")
+          sizes = [16, 32, 128, 256, 512]
+          for pt in sizes:
+              for scale in (1, 2):
+                  px = pt * scale
+                  suffix = "@2x" if scale == 2 else ""
+                  pm = icon.pixmap(px, px)
+                  if pm.isNull():
+                      raise SystemExit(
+                          f"Failed to render Icon.svg at {px}x{px}"
+                      )
+                  out = f"build/Atlas.iconset/icon_{pt}x{pt}{suffix}.png"
+                  if not pm.save(out, "PNG"):
+                      raise SystemExit(f"Failed to write {out}")
+          EOF
+          iconutil -c icns build/Atlas.iconset -o build/Icon.icns
+          test -s build/Icon.icns
+
+      - name: Build Atlas.app bundle
+        run: |
+          python -m PyInstaller --noconfirm --clean main.spec
+          test -d dist/Atlas.app
+
+      - name: Ad-hoc sign and smoke-test Atlas.app
+        run: |
+          codesign --force --deep --sign - dist/Atlas.app
+          codesign --verify --deep --strict dist/Atlas.app
+          ./dist/Atlas.app/Contents/MacOS/Atlas --version
+          ./dist/Atlas.app/Contents/MacOS/Atlas --cli --list
+
+      - name: Package DMG
+        run: |
+          ARCH=$(uname -m)
+          DMG_NAME="Atlas-macOS-${ARCH}.dmg"
+          STAGE="build/dmg_stage"
+          rm -rf "$STAGE" "dist/${DMG_NAME}"
+          mkdir -p "$STAGE"
+          cp -R dist/Atlas.app "$STAGE/Atlas.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create \
+            -volname "Atlas" \
+            -srcfolder "$STAGE" \
+            -ov -format UDZO \
+            "dist/${DMG_NAME}"
+          test -s "dist/${DMG_NAME}"
+          ls -lh "dist/${DMG_NAME}"
+
+      - name: Upload macOS Release Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Atlas-macOS-dmg
+          path: dist/Atlas-macOS-*.dmg
+          if-no-files-found: error
+          retention-days: 14

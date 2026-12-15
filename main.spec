@@ -14,8 +14,15 @@ PyInstaller spec file for Atlas application.
 import os
 import struct
 import sys
+import tomllib
 
-from PyInstaller.building.build_main import EXE, PYZ, Analysis
+from PyInstaller.building.build_main import (
+    BUNDLE,
+    COLLECT,
+    EXE,
+    PYZ,
+    Analysis,
+)
 from PyInstaller.utils.hooks import collect_data_files
 
 _spec_root = globals().get("SPECPATH") or os.getcwd()
@@ -64,26 +71,73 @@ pyz = PYZ(a.pure)
 # EXECUTABLE
 # =============================================================================
 
-_icon = 'assets/icons/Icon.ico' if sys.platform == 'win32' else None
+if sys.platform == 'darwin':
+    _spec_dir = globals().get('SPECPATH', '.')
+    with open(os.path.join(_spec_dir, 'pyproject.toml'), 'rb') as _f:
+        _app_version = tomllib.load(_f)['project']['version']
+    _mac_icon = os.path.join(_spec_dir, 'build', 'Icon.icns')
+    _icon = _mac_icon if os.path.exists(_mac_icon) else None
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name=_portable_name,
-    debug=False,
-    onefile=True,
-    bootloader_ignore_signals=False,
-    upx=False,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    icon=_icon,
-)
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name='Atlas',
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name='Atlas',
+    )
+    app = BUNDLE(
+        coll,
+        name='Atlas.app',
+        icon=_icon,
+        bundle_identifier='io.github.junimobyte.Atlas',
+        info_plist={
+            'CFBundleDisplayName': 'Atlas',
+            'CFBundleShortVersionString': _app_version,
+            'CFBundleVersion': _app_version,
+            'NSHighResolutionCapable': True,
+            'LSMinimumSystemVersion': '12.0',
+        },
+    )
+else:
+    _icon = 'assets/icons/Icon.ico' if sys.platform == 'win32' else None
+
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name=_portable_name,
+        debug=False,
+        onefile=True,
+        bootloader_ignore_signals=False,
+        upx=False,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=_icon,
+    )

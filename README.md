@@ -67,6 +67,7 @@ Download native executables and packages from [Releases](https://github.com/Juni
 
 - **Windows:** Standalone portable `.exe`, Inno Setup installer, or MSIX
   package
+- **macOS:** Drag-and-drop `.dmg` image (`Atlas.app`)
 - **Linux:** Flatpak (`.flatpak`) bundle
 - **FreeBSD:** Native `.pkg` package (`sudo pkg add Atlas-FreeBSD14-x64.pkg`)
 
@@ -84,6 +85,17 @@ grant Flatpak access to that path:
 
 ```bash
 flatpak run --filesystem=/mnt/backups io.github.junimobyte.Atlas --cli -o /mnt/backups
+```
+
+### Install on macOS
+
+Open the `.dmg` and drag **Atlas** into **Applications**. Releases are ad-hoc
+signed (not Apple-notarized), so on first launch use **System Settings ->
+Privacy & Security -> Open Anyway** or clear the quarantine attribute:
+
+```bash
+xattr -cr /Applications/Atlas.app
+/Applications/Atlas.app/Contents/MacOS/Atlas --cli    # Optional CLI usage
 ```
 
 ### Install with pip
@@ -140,6 +152,7 @@ QT_QPA_PLATFORM=offscreen pytest
 | Target Platform | Command | Output Artifact |
 | :--- | :--- | :--- |
 | **Windows** | `scripts\build_windows.bat` | `dist/*-Portable.exe` & installer |
+| **macOS** | `pyinstaller main.spec` | `dist/Atlas.app` (`.dmg` via CI) |
 | **Linux Flatpak** | `bash scripts/build_flatpak.sh` | `dist/*.flatpak` |
 | **FreeBSD** | `bash scripts/build_pkg.sh` | `dist/*.pkg` |
 
