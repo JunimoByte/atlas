@@ -108,8 +108,8 @@ if not "%ISCC_CMD%"=="" (
     )
 ) else (
     echo.
-    echo NOTE: Inno Setup compiler (ISCC.exe) was not found.
-    echo       To build the setup installer (.exe), install Inno Setup 5 or 6,
+    echo NOTE: Inno Setup compiler ISCC.exe was not found.
+    echo       To build the setup installer .exe, install Inno Setup 5 or 6,
     echo       or open installer\Atlas.iss in the Inno Setup IDE and click Compile.
 )
 

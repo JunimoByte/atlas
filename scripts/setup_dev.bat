@@ -74,7 +74,7 @@ if "!USE_PYQT6!"=="1" (
         )
     )
 ) else (
-    echo Python 3.8 detected (Windows 7 compatible) -- installing PyQt5 directly...
+    echo Python 3.8 detected: Windows 7 compatible -- installing PyQt5 directly...
     python -m pip install --quiet "PyQt5>=5.15"
     if errorlevel 1 (
         echo ERROR: Failed to install PyQt5.
