@@ -16,18 +16,23 @@ All source code is organised under `src/atlas/`, following the standard
 src/
   atlas/
     backup/       # scanning, estimation, and backup pipeline
+    compatibility/# platform & Qt binding compatibility
     display/      # window, controller, and signal management
     lib/          # shared utilities (themes, integration helpers)
     tests/        # unit test suite (mirrors package structure)
     ui/           # Qt UI definitions
-    main.py       # application entry point
+    __main__.py   # direct execution entry point
+    main.py       # bootstrapper router
+    gui.py        # graphical entry point
+    cli.py        # headless entry point
+    args.py       # CLI argument parsing and version definition
 assets/           # icons and images
 configs/          # runtime configuration files
 docs/             # documentation and ADRs
-scripts/          # developer setup scripts
-installer/        # platform packaging metadata
-main.spec          # Windows PyInstaller definition
-appimage.spec      # Linux AppImage PyInstaller definition
+scripts/          # build and developer setup scripts
+installer/        # platform packaging metadata (appimage, flatpak, msix, Atlas.iss)
+main.spec         # Windows PyInstaller definition
+appimage.spec     # Linux AppImage PyInstaller definition
 pyproject.toml    # build and dependency metadata
 ```
 

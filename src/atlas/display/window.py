@@ -14,8 +14,9 @@ from enum import Enum
 from typing import Any, Dict, Optional, Tuple
 
 from atlas.compatibility.qt import QtCore, QtGui, QtWidgets
-from atlas.display.controller import Controller
+from atlas.display.controller import Controller, ControllerState
 from atlas.display.controls import (
+    VALID_SIGNALS,
     _get_button,
     configure_button,
     format_elapsed_time,
@@ -35,10 +36,6 @@ LOGGER = logging.getLogger(__name__)
 # CONSTANTS
 # =============================================================================
 
-VALID_SIGNALS: Tuple[str, ...] = (
-    "accepted",
-    "rejected",
-)
 BUTTON_NAMES: Tuple[str, ...] = ("Ok", "Cancel")
 UI_ELEMENTS: Tuple[str, ...] = (
     "progress_bar",
@@ -103,6 +100,7 @@ class Window(QtWidgets.QDialog):
         self.formatted_size: str = ""
         self._last_elapsed_text: str = ""
         self.latest_scanned_info: str = ""
+        self._progress_anim: Optional[QtCore.QPropertyAnimation] = None
 
         self.signals = Signals()
         self.controller = Controller(self.signals)
@@ -223,6 +221,8 @@ class Window(QtWidgets.QDialog):
     ) -> None:
         """Handle state mutation specific to certain UI modes."""
         if mode == UIMode.SCANNING:
+            if getattr(self, "_progress_anim", None) is not None:
+                self._progress_anim.stop()
             self.interface.progress_bar.setValue(0)
         elif mode == UIMode.ERROR and error_text:
             self.interface.cancel_description.setText(error_text)
@@ -250,12 +250,37 @@ class Window(QtWidgets.QDialog):
     # PROGRESS & TIME
     # =========================================================================
 
-    def _update_progress(self, current: int, total: int) -> None:
-        """Update the progress bar as percentage."""
+    def _update_progress(
+        self, current: int, total: int, animate: bool = True
+    ) -> None:
+        """Update the progress bar smoothly without regressions."""
         if total <= 0:
             return
-        percentage = min(100, max(0, int((current / total) * 100)))
-        self.interface.progress_bar.setValue(percentage)
+        target = min(100, max(0, int((current / total) * 100)))
+        current_val = self.interface.progress_bar.value()
+
+        if target < current_val:
+            return
+
+        if animate and self.isVisible():
+            if getattr(self, "_progress_anim", None) is not None:
+                self._progress_anim.stop()
+                self._progress_anim.deleteLater()
+
+            anim = QtCore.QPropertyAnimation(
+                self.interface.progress_bar, b"value", self
+            )
+            anim.setDuration(300)
+            anim.setStartValue(current_val)
+            anim.setEndValue(target)
+            curve = getattr(QtCore.QEasingCurve, "OutQuad", None)
+            if curve is None:
+                curve = QtCore.QEasingCurve.Type.OutQuad
+            anim.setEasingCurve(curve)
+            anim.start()
+            self._progress_anim = anim
+        else:
+            self.interface.progress_bar.setValue(target)
 
     def _update_elapsed_time(self, elapsed: int) -> None:
         """Update elapsed time display only if changed."""
@@ -272,8 +297,16 @@ class Window(QtWidgets.QDialog):
     def scan(self) -> None:
         """Initiate the backup scan process.
 
+        On macOS, check for TCC restrictions first.  If the user
+        chooses to open System Preferences the scan is deferred.
+
         Delegate to the controller to start the worker thread.
         """
+        from atlas.lib import permissions
+
+        if permissions.needs_full_disk_access():
+            if permissions.show_full_disk_access_dialog():
+                return
         self.controller.start_backup()
 
     def _on_backup_started(self) -> None:
@@ -344,21 +377,66 @@ class Window(QtWidgets.QDialog):
         if cancel_btn:
             cancel_btn.setEnabled(False)
 
-        # Allow the UI to update with "Stopping scan..." before shutting down.
-        # This is safe here because cancel_backup() does not
-        # re-enter the event loop.
-        QtCore.QCoreApplication.processEvents()
-
-        self.controller.cancel_backup()
+        # cancel_backup() is non-blocking, so return directly to the event
+        # loop to avoid nested processEvents() re-entrancy.
+        if self.controller.state == ControllerState.RUNNING:
+            self.controller.cancel_backup()
 
     # =========================================================================
     # DIALOGUE & EVENTS
     # =========================================================================
 
+    def reject(self) -> None:
+        """Handle Escape key or native dialog reject gracefully."""
+        if self.controller.state == ControllerState.RUNNING:
+            self._handle_cancel_button()
+            return
+
+        if self.controller.state == ControllerState.CANCELLING:
+            # QDialog.reject() closes a dialog directly rather than sending an
+            # ignorable close event.  Keep Escape from destroying the dialog
+            # while cleanup is waiting for a blocking worker thread.
+            self.interface.time_elapsed.setText(
+                "Waiting for the backup to stop before Atlas can close..."
+            )
+            return
+
+        super().reject()
+
     def closeEvent(self, event: Any) -> None:  # noqa: N802
         """Handle cleanup on close."""
         LOGGER.debug("Window closing")
-        self.controller.cleanup()
+        if self.controller.state == ControllerState.RUNNING:
+            try:
+                from atlas.display.popup import show_question
+
+                confirmed = show_question(
+                    title="Atlas",
+                    message="Cancel Backup?",
+                    details=(
+                        "A backup operation is currently in progress.\n\n"
+                        "Do you want to cancel the backup and close Atlas?"
+                    ),
+                )
+                if not confirmed:
+                    event.ignore()
+                    return
+            except Exception:
+                pass
+            self._handle_cancel_button()
+
+        if getattr(self, "_progress_anim", None) is not None:
+            self._progress_anim.stop()
+        if not self.controller.cleanup():
+            # A QThread may still be inside a blocking filesystem call even
+            # after cancellation was requested. Keeping the dialog alive is
+            # safer than destroying Qt objects while that thread is running.
+            self.interface.time_elapsed.setText(
+                "Waiting for the backup to stop before Atlas can close..."
+            )
+            LOGGER.warning("Window close deferred until worker stops")
+            event.ignore()
+            return
         LOGGER.debug("Event accepted")
         event.accept()
 

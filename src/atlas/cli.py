@@ -1,0 +1,432 @@
+"""Atlas | CLI Entry Point.
+
+Provides a clean, terminal-friendly interface for running Atlas backups
+without invoking the PyQt GUI. Useful for pure terminal environments
+(bash, zsh, fish).
+"""
+
+# =============================================================================
+# IMPORTS
+# =============================================================================
+
+import argparse
+import sys
+from typing import Dict, List, Optional, Tuple
+
+from atlas.backup.pipeline import Pipeline, PipelineResult
+from atlas.lib.reporting import (
+    emit_backup_json as _emit_backup_json,
+)
+from atlas.lib.reporting import (
+    emit_json_error as _emit_json_error,
+)
+from atlas.lib.reporting import (
+    emit_list_json as _emit_list_json,
+)
+from atlas.lib.reporting import (
+    verify_archives as _verify_archives,
+)
+from atlas.lib.terminal import (
+    LOGGED_MILESTONES as _LOGGED_MILESTONES,
+)
+from atlas.lib.terminal import clear_line
+from atlas.lib.terminal import (
+    handle_pipeline_result as _handle_pipeline_result,
+)
+from atlas.lib.terminal import (
+    on_disk_error as _on_disk_error,
+)
+from atlas.lib.terminal import (
+    on_estimated as _on_estimated,
+)
+from atlas.lib.terminal import (
+    on_no_browsers as _on_no_browsers,
+)
+from atlas.lib.terminal import (
+    on_progress as _on_progress,
+)
+from atlas.lib.terminal import (
+    on_scanned as _on_scanned,
+)
+from atlas.lib.terminal import (
+    print_banner as _print_banner,
+)
+from atlas.lib.terminal import (
+    print_error as _print_error,
+)
+from atlas.lib.terminal import (
+    print_matches as _print_matches,
+)
+
+# =============================================================================
+# HELPERS
+# =============================================================================
+
+
+def _is_quiet(args: Optional[argparse.Namespace]) -> bool:
+    """Return True if quiet execution was requested."""
+    return bool(args and getattr(args, "quiet", False))
+
+
+def _is_json(args: Optional[argparse.Namespace]) -> bool:
+    """Return True if JSON output was requested."""
+    return bool(args and getattr(args, "json", False))
+
+
+def _is_verify(args: Optional[argparse.Namespace]) -> bool:
+    """Return True if archive verification was requested."""
+    return bool(args and getattr(args, "verify", False))
+
+
+def _report_error(
+    msg: str,
+    status: str = "error",
+    is_json: bool = False,
+    quiet: bool = False,
+) -> None:
+    """Report an error message to JSON output or standard output."""
+    if is_json:
+        _emit_json_error(status, msg.strip())
+    else:
+        _print_error(msg, quiet=quiet)
+
+
+def _apply_output_directory(
+    args: Optional[argparse.Namespace], quiet: bool = False
+) -> bool:
+    """Apply custom output directory from CLI arguments if specified.
+
+    Returns:
+        bool: True if valid or omitted, False on invalid directory.
+    """
+    if not (args and getattr(args, "output", None)):
+        return True
+
+    from atlas.backup import archive
+
+    try:
+        out_dir = archive.set_zip_output_dir(args.output)
+        if not quiet:
+            print(f"Output Directory: {out_dir}")
+        return True
+    except Exception as err:
+        _print_error(
+            f"Error: Invalid output directory '{args.output}': {err}",
+            quiet=quiet,
+        )
+        return False
+
+
+def _verify_environment(quiet: bool = False) -> bool:
+    """Validate system configuration and issue privilege warnings.
+
+    Returns:
+        bool: True if configuration is valid, False otherwise.
+    """
+    from atlas.lib import browsers, permissions
+
+    if permissions.is_elevated() and not quiet:
+        print("WARNING: Running with elevated privileges is not recommended.")
+
+    if not browsers.verify_entries():
+        _print_error(
+            "Error: Failed to load browser configuration.", quiet=quiet
+        )
+        return False
+
+    return True
+
+
+def _init_cli_env(is_json: bool, quiet: bool) -> bool:
+    """Initialize logging and verify system browser environment."""
+    if quiet:
+        import logging
+
+        logging.getLogger().setLevel(logging.ERROR)
+    if not _verify_environment(quiet=quiet):
+        if is_json:
+            _emit_json_error(
+                "error", "Failed to load browser configuration."
+            )
+        return False
+    return True
+
+
+def _scan_profiles(
+    pipeline: Pipeline, is_json: bool, quiet: bool
+) -> Optional[Dict[str, List[str]]]:
+    """Scan browser profiles with interrupt handling."""
+    try:
+        return pipeline.scan_profiles()
+    except KeyboardInterrupt:
+        _report_error(
+            "\nScan cancelled by user.",
+            status="cancelled",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+    except Exception as err:
+        _report_error(
+            f"\nAn unexpected error occurred during scan: {err}",
+            status="error",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+
+
+def _handle_empty_matches(
+    target: Optional[str], is_json: bool, quiet: bool
+) -> int:
+    """Handle empty profile match results."""
+    if is_json:
+        _emit_list_json({}, 0, "0 B", status="no_browsers_found")
+        return 0
+    msg = (
+        f"No profiles found on this system for '{target}'."
+        if target
+        else "No supported browser profiles found on this system."
+    )
+    _report_error(msg, is_json=False, quiet=quiet)
+    return 1 if quiet else 0
+
+
+def _estimate_matches_size(
+    pipeline: Pipeline,
+    matches: Dict[str, List[str]],
+    is_json: bool,
+    quiet: bool,
+) -> Optional[Tuple[int, str]]:
+    """Estimate total size of matched profiles with interrupt handling."""
+    from atlas.backup import size
+
+    try:
+        total_bytes = pipeline.estimate_size(matches)
+        if total_bytes < 0:
+            _report_error(
+                "\nSize estimation could not complete reliably.",
+                status="error",
+                is_json=is_json,
+                quiet=quiet,
+            )
+            return None
+        return total_bytes, size.format_size(total_bytes)
+    except KeyboardInterrupt:
+        _report_error(
+            "\nSize estimation cancelled by user.",
+            status="cancelled",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+    except Exception as err:
+        _report_error(
+            f"\nAn unexpected error occurred during sizing: {err}",
+            status="error",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+
+
+def _create_backup_pipeline(
+    target: Optional[str], quiet: bool, is_json: bool
+) -> Pipeline:
+    """Construct Pipeline instance with appropriate CLI callbacks."""
+    return Pipeline(
+        progress_callback=None if quiet else _on_progress,
+        scanned_callback=None if quiet else _on_scanned,
+        estimated_callback=None if quiet else _on_estimated,
+        no_browsers_found_callback=(
+            None if is_json else (lambda: _on_no_browsers(target, quiet))
+        ),
+        disk_space_error_callback=(
+            None if is_json else (lambda r, a: _on_disk_error(r, a, quiet))
+        ),
+        target_browser=target,
+    )
+
+
+def _execute_pipeline_safely(
+    pipeline: Pipeline, is_json: bool, quiet: bool
+) -> Optional[PipelineResult]:
+    """Execute pipeline run catching interrupts and unexpected errors."""
+    try:
+        return pipeline.run()
+    except KeyboardInterrupt:
+        pipeline.cancel()
+        clear_line()
+        _report_error(
+            "\nBackup cancelled by user.",
+            status="cancelled",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+    except Exception as err:
+        clear_line()
+        _report_error(
+            f"\nAn unexpected error occurred: {err}",
+            status="error",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return None
+
+
+def _finalize_backup(
+    pipeline: Pipeline,
+    result: PipelineResult,
+    is_verify: bool,
+    is_json: bool,
+    quiet: bool,
+) -> int:
+    """Validate archives if requested and emit final output."""
+    verified_results = None
+    verify_ok = True
+    if (
+        is_verify
+        and result == PipelineResult.SUCCESS
+        and pipeline.created_archives
+    ):
+        verify_ok, verified_results = _verify_archives(
+            pipeline.created_archives,
+            quiet=quiet,
+            silent=is_json,
+        )
+
+    if is_json:
+        status = result.value
+        if result == PipelineResult.SUCCESS and not verify_ok:
+            status = "verification_failed"
+        _emit_backup_json(
+            pipeline.created_archives,
+            status=status,
+            verified_results=verified_results,
+        )
+        return 0 if (result == PipelineResult.SUCCESS and verify_ok) else 1
+
+    if result == PipelineResult.SUCCESS and not verify_ok:
+        out = sys.stderr if quiet else sys.stdout
+        print("Error: Post-backup verification failed.", file=out)
+        return 1
+
+    return _handle_pipeline_result(result, quiet=quiet)
+
+
+# =============================================================================
+# COMMAND HANDLERS
+# =============================================================================
+
+
+def run_list(args: Optional[argparse.Namespace] = None) -> int:
+    """List detected browser profiles without performing a backup.
+
+    Args:
+        args: Parsed command-line arguments.
+
+    Returns:
+        Exit code (0 for success, 1 on error).
+    """
+    is_json = _is_json(args)
+    quiet = _is_quiet(args) or is_json
+    if not _init_cli_env(is_json, quiet):
+        return 1
+
+    raw_target = getattr(args, "browser", None) if args else None
+    target = raw_target.strip() if raw_target else None
+    pipeline = Pipeline(target_browser=target)
+    if target and not pipeline.browsers:
+        _report_error(
+            f"Error: No browser found matching '{target}'.",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return 1
+
+    matches = _scan_profiles(pipeline, is_json, quiet)
+    if matches is None:
+        return 1
+    if not matches:
+        return _handle_empty_matches(target, is_json, quiet)
+
+    est = _estimate_matches_size(pipeline, matches, is_json, quiet)
+    if est is None:
+        return 1
+
+    total_bytes, formatted_size = est
+    if is_json:
+        _emit_list_json(matches, total_bytes, formatted_size)
+    else:
+        _print_matches(matches, formatted_size, quiet=quiet)
+    return 0
+
+
+def run_backup(args: Optional[argparse.Namespace] = None) -> int:
+    """Execute the backup pipeline in CLI mode.
+
+    Args:
+        args: Parsed command-line arguments.
+
+    Returns:
+        Exit code (0 for success, 1 for failure).
+    """
+    is_json = _is_json(args)
+    is_verify = _is_verify(args)
+    quiet = _is_quiet(args) or is_json
+
+    _LOGGED_MILESTONES.clear()
+    if not _init_cli_env(is_json, quiet):
+        return 1
+
+    _print_banner("ATLAS CLI MODE", quiet=quiet)
+    if not _apply_output_directory(args, quiet=quiet):
+        if is_json:
+            out_arg = getattr(args, "output", "")
+            _emit_json_error(
+                "error", f"Invalid output directory '{out_arg}'."
+            )
+        return 1
+
+    raw_target = getattr(args, "browser", None) if args else None
+    target = raw_target.strip() if raw_target else None
+    pipeline = _create_backup_pipeline(target, quiet, is_json)
+    if target and not pipeline.browsers:
+        _report_error(
+            f"Error: No browser found matching '{target}'.",
+            is_json=is_json,
+            quiet=quiet,
+        )
+        return 1
+
+    if not quiet:
+        print("Starting backup process...\n")
+
+    result = _execute_pipeline_safely(pipeline, is_json, quiet)
+    if result is None:
+        return 1
+
+    if not quiet:
+        print()
+
+    return _finalize_backup(
+        pipeline, result, is_verify, is_json, _is_quiet(args)
+    )
+
+
+def run_cli(args: Optional[argparse.Namespace] = None) -> int:
+    """Execute the requested command in CLI mode.
+
+    Routes execution to the appropriate command handler based on parsed
+    command-line arguments, defaulting to standard profile backup.
+
+    Args:
+        args: Parsed command-line arguments for future expandability.
+
+    Returns:
+        Exit code (0 for success, 1 for failure).
+    """
+    if args and getattr(args, "list", False):
+        return run_list(args)
+    return run_backup(args)

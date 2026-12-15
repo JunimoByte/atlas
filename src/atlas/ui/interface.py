@@ -11,6 +11,7 @@ and buttons.
 import logging
 from typing import Tuple
 
+from atlas.args import VERSION
 from atlas.compatibility.qt import QtCore, QtGui, QtWidgets
 
 # =============================================================================
@@ -233,7 +234,10 @@ class UiDialog:
 
         """
         font = QtGui.QFont(base_font)
-        font.setPointSizeF(font.pointSizeF() * scale)
+        if font.pointSizeF() > 0:
+            font.setPointSizeF(font.pointSizeF() * scale)
+        elif font.pixelSize() > 0:
+            font.setPixelSize(int(round(font.pixelSize() * scale)))
 
         label = QtWidgets.QLabel(parent)
         label.setFont(font)
@@ -254,12 +258,10 @@ class UiDialog:
 
         main_dialog.setWindowTitle(tr("MainDialog", "Atlas"))
         self.title.setText(
-            tr(
-                "MainDialog",
-                '<span style="font-size:16pt;">Atlas</span> '
-                '<span style="font-size:11pt; vertical-align:super;">1.1'
-                "</span>",
-            )
+            f'<span style="font-size:16pt;">'
+            f'{tr("MainDialog", "Atlas")}</span> '
+            f'<span style="font-size:11pt; vertical-align:super;">'
+            f"{VERSION}</span>"
         )
         self.description.setText(
             tr(

@@ -8,10 +8,14 @@ normalization.
 # IMPORTS
 # =============================================================================
 
+import errno
+import os
+import stat
 import sys
 import zipfile
 from pathlib import Path
 from typing import List
+from unittest.mock import patch
 
 import pytest
 
@@ -56,6 +60,13 @@ def create_files(base: Path, names: List[str]) -> None:
         file_path = base / name
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text("content")
+
+
+def _windows_disk_full_error() -> OSError:
+    """Create a Windows disk-full error that works on every test host."""
+    error = OSError(0, "The disk is full")
+    error.winerror = 39
+    return error
 
 
 # =============================================================================
@@ -327,6 +338,362 @@ def test_compress_rejects_zip_name_that_escapes_output_dir(
 
     assert result is None
     assert not (tmp_path / "escape.zip").exists()
+
+
+# =============================================================================
+# TESTS — Output Directory Management
+# =============================================================================
+
+
+def test_get_zip_output_dir_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Verify get_zip_output_dir resolves <Downloads>/Backup by default."""
+    downloads = tmp_path / "Downloads"
+    monkeypatch.setattr(archive, "ZIP_OUTPUT_DIR", None)
+    monkeypatch.setattr(archive, "get_downloads_dir", lambda: downloads)
+
+    out_dir = archive.get_zip_output_dir()
+
+    assert out_dir == downloads / "Backup"
+    assert out_dir.is_dir()
+
+
+def test_set_zip_output_dir_custom_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Verify set_zip_output_dir sets and creates custom directory."""
+    custom_dir = tmp_path / "custom_backups"
+    assert not custom_dir.exists()
+
+    result = archive.set_zip_output_dir(custom_dir)
+
+    assert result == custom_dir.resolve()
+    assert result.is_dir()
+    assert archive.get_zip_output_dir() == custom_dir.resolve()
+
+    # Clean up
+    archive.set_zip_output_dir(None)
+
+
+def test_set_zip_output_dir_reset_to_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Verify set_zip_output_dir(None) resets to default directory."""
+    downloads = tmp_path / "Downloads"
+    monkeypatch.setattr(archive, "get_downloads_dir", lambda: downloads)
+
+    archive.set_zip_output_dir(tmp_path / "custom")
+    reset_dir = archive.set_zip_output_dir(None)
+
+    assert reset_dir == downloads / "Backup"
+
+
+def test_set_zip_output_dir_rejects_empty_string() -> None:
+    """Verify set_zip_output_dir rejects empty or whitespace paths."""
+    with pytest.raises(ValueError, match="cannot be empty"):
+        archive.set_zip_output_dir("")
+
+    with pytest.raises(ValueError, match="cannot be empty"):
+        archive.set_zip_output_dir("   ")
+
+
+def test_set_zip_output_dir_rejects_existing_file(tmp_path: Path) -> None:
+    """Verify set_zip_output_dir rejects an existing regular file."""
+    file_path = tmp_path / "not_a_dir.txt"
+    file_path.write_text("hello")
+
+    with pytest.raises(NotADirectoryError):
+        archive.set_zip_output_dir(file_path)
+
+
+# =============================================================================
+# TESTS — Archive Verification
+# =============================================================================
+
+
+def test_verify_archive_valid(tmp_path: Path) -> None:
+    """Verify verify_archive returns True for a valid zip archive."""
+    zip_path = tmp_path / "valid.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("file1.txt", "hello world")
+        zf.writestr("file2.txt", "second file")
+
+    is_valid, corrupt_name, count = archive.verify_archive(zip_path)
+    assert is_valid is True
+    assert corrupt_name is None
+    assert count == 2
+
+
+def test_verify_archive_corrupted(tmp_path: Path) -> None:
+    """Verify verify_archive detects CRC mismatch in a corrupted archive."""
+    zip_path = tmp_path / "corrupt.zip"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.writestr("entry.txt", b"AAAA" * 100)
+
+    data = bytearray(zip_path.read_bytes())
+    idx = data.find(b"AAAA")
+    assert idx != -1
+    data[idx: idx + 4] = b"BBBB"
+    zip_path.write_bytes(data)
+
+    is_valid, corrupt_name, count = archive.verify_archive(zip_path)
+    assert is_valid is False
+    assert corrupt_name == "entry.txt"
+    assert count == 1
+
+
+def test_verify_archive_nonexistent_file(tmp_path: Path) -> None:
+    """Verify verify_archive returns False for a nonexistent file."""
+    nonexistent = tmp_path / "does_not_exist.zip"
+    is_valid, error, count = archive.verify_archive(nonexistent)
+    assert is_valid is False
+    assert error is not None
+
+
+def test_compress_with_progress_callback(tmp_path: Path) -> None:
+    """Verify progress_callback receives chunk bytes during compress."""
+    source = tmp_path / "source"
+    source.mkdir()
+    create_files(source, ["sample.txt"])
+    (source / "sample.txt").write_bytes(b"A" * 2048)
+
+    chunks = []
+    result = archive.compress(
+        source,
+        "progress_test.zip",
+        progress_callback=chunks.append,
+    )
+    assert result is not None
+    assert result.exists()
+    assert sum(chunks) == 2048
+
+
+def test_compress_rejects_empty_archive_when_files_fail(
+    tmp_path: Path,
+) -> None:
+    """Verify compress returns None when all files fail to write."""
+    source = tmp_path / "source"
+    source.mkdir()
+    create_files(source, ["locked.txt"])
+
+    with patch.object(archive, "_write_file_to_zip", return_value=False):
+        result = archive.compress(source, "empty_fail.zip")
+        assert result is None
+
+
+@pytest.mark.parametrize(
+    "storage_error",
+    [
+        pytest.param(
+            OSError(errno.ENOSPC, "No space left on device"),
+            id="enospc",
+        ),
+        pytest.param(
+            OSError(getattr(errno, "EDQUOT", errno.ENOSPC), "Quota exceeded"),
+            id="edquot",
+            marks=pytest.mark.skipif(
+                not hasattr(errno, "EDQUOT"),
+                reason="EDQUOT is not available on this platform",
+            ),
+        ),
+        pytest.param(
+            _windows_disk_full_error(),
+            id="windows-handle-disk-full",
+        ),
+    ],
+)
+def test_compress_reraises_storage_exhaustion(
+    tmp_path: Path, storage_error: OSError
+) -> None:
+    """Storage exhaustion must not become a generic archive failure."""
+    source = tmp_path / "source"
+    source.mkdir()
+    create_files(source, ["sample.txt"])
+
+    with patch.object(
+        archive, "_write_file_to_zip", side_effect=storage_error
+    ):
+        with pytest.raises(OSError) as exc_info:
+            archive.compress(source, "full_disk.zip")
+        assert exc_info.value is storage_error
+
+
+def test_compress_reraises_enospc_from_output_directory(
+    tmp_path: Path,
+) -> None:
+    """Do not turn an output-directory ENOSPC into a generic failure."""
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "sample.txt").write_text("content")
+    disk_full = OSError(errno.ENOSPC, "No space left on device")
+
+    with patch.object(
+        archive, "_resolve_output_zip_path", side_effect=disk_full
+    ):
+        with pytest.raises(OSError) as exc_info:
+            archive.compress(source, "full_disk.zip")
+
+    assert exc_info.value.errno == errno.ENOSPC
+
+
+def test_write_file_to_zip_midstream_error_raises(tmp_path: Path) -> None:
+    """Verify that mid-stream I/O error raises rather than returning False."""
+    test_file = tmp_path / "midstream.dat"
+    test_file.write_bytes(b"A" * (archive.CHUNK_SIZE * 2))
+
+    zip_path = tmp_path / "test.zip"
+    zi = archive.create_zip_info(test_file)
+    zi.filename = "midstream.dat"
+
+    real_open = zipfile.ZipFile.open
+
+    class FailingZipFile(zipfile.ZipFile):
+        def open(self, *args, **kwargs):
+            handle = real_open(self, *args, **kwargs)
+            original_write = handle.write
+            call_count = [0]
+
+            def failing_write(data):
+                call_count[0] += 1
+                if call_count[0] > 1:
+                    raise OSError("Mid-stream write error")
+                return original_write(data)
+
+            handle.write = failing_write
+            return handle
+
+    with FailingZipFile(zip_path, "w") as zf:
+        with pytest.raises(OSError) as exc_info:
+            archive._write_file_to_zip(zf, test_file, zi)
+        assert "Mid-stream write error" in str(exc_info.value)
+
+
+def test_write_file_to_zip_output_write_error_raises(tmp_path: Path) -> None:
+    """Verify that destination write error raises instead of skipping."""
+    test_file = tmp_path / "valid.txt"
+    test_file.write_bytes(b"content")
+
+    zip_path = tmp_path / "test.zip"
+    zi = archive.create_zip_info(test_file)
+    zi.filename = "valid.txt"
+
+    real_open = zipfile.ZipFile.open
+
+    class FailingWriteZipFile(zipfile.ZipFile):
+        def open(self, *args, **kwargs):
+            handle = real_open(self, *args, **kwargs)
+
+            def failing_write(data):
+                raise OSError(5, "I/O error on destination drive")
+
+            handle.write = failing_write
+            return handle
+
+    with FailingWriteZipFile(zip_path, "w") as zf:
+        with pytest.raises(OSError) as exc_info:
+            archive._write_file_to_zip(zf, test_file, zi)
+        assert "I/O error on destination drive" in str(exc_info.value)
+
+
+def test_get_temp_zip_path_unique(tmp_path: Path) -> None:
+    """Verify that temporary ZIP paths are unique and include PID."""
+    target = tmp_path / "archive.zip"
+    p1 = archive._get_temp_zip_path(target)
+    p2 = archive._get_temp_zip_path(target)
+    assert p1 != p2
+    assert str(os.getpid()) in p1.name
+    assert p1.parent == target.parent
+
+
+def test_get_temp_zip_path_uses_os_random_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep temporary-name generation independent of the uuid module."""
+    target = tmp_path / "archive.zip"
+    monkeypatch.setattr(
+        archive.os, "urandom", lambda _: b"\x12\x34\x56\x78"
+    )
+
+    result = archive._get_temp_zip_path(target)
+
+    assert result.name == f"archive.{os.getpid()}_12345678.zip.tmp"
+
+
+@pytest.mark.parametrize(
+    "file_mode",
+    [
+        pytest.param(stat.S_IFLNK | 0o777, id="symlink"),
+        pytest.param(stat.S_IFIFO | 0o600, id="fifo"),
+        pytest.param(stat.S_IFSOCK | 0o600, id="socket"),
+        pytest.param(stat.S_IFCHR | 0o600, id="char-device"),
+        pytest.param(stat.S_IFDIR | 0o755, id="directory"),
+    ],
+)
+def test_write_file_to_zip_skips_non_regular_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_mode: int
+) -> None:
+    """Verify symlinks and POSIX special files are skipped before open()."""
+    real_file = tmp_path / "target.txt"
+    real_file.write_text("secret")
+
+    zip_path = tmp_path / "out.zip"
+    zi = archive.create_zip_info(real_file)
+    zi.filename = "target.txt"
+
+    real_lstat = os.lstat
+
+    def fake_lstat(
+        path: object, *args: object, **kwargs: object
+    ) -> os.stat_result:
+        st = real_lstat(path, *args, **kwargs)
+        if not args and not kwargs and Path(str(path)) == real_file:
+            values = list(st)
+            values[stat.ST_MODE] = file_mode
+            return os.stat_result(values)
+        return st
+
+    monkeypatch.setattr(archive.os, "lstat", fake_lstat)
+
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        written = archive._write_file_to_zip(zf, real_file, zi)
+        assert written is False
+
+
+def test_write_zip_skips_special_file_swapped_after_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify write_zip skips a file replaced with a FIFO without hanging."""
+    source = tmp_path / "profile"
+    source.mkdir()
+    good_file = source / "good.txt"
+    good_file.write_text("safe")
+    swapped_file = source / "pipe_target.txt"
+    swapped_file.write_text("original")
+
+    zip_path = tmp_path / "out.zip"
+    real_lstat = os.lstat
+
+    def fake_lstat(
+        path: object, *args: object, **kwargs: object
+    ) -> os.stat_result:
+        st = real_lstat(path, *args, **kwargs)
+        if not args and not kwargs and Path(str(path)) == swapped_file:
+            values = list(st)
+            values[stat.ST_MODE] = stat.S_IFIFO | 0o600
+            return os.stat_result(values)
+        return st
+
+    monkeypatch.setattr(archive.os, "lstat", fake_lstat)
+
+    archive.write_zip(
+        [(source, good_file), (source, swapped_file)],
+        zip_path,
+    )
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = [Path(info.filename).name for info in zf.infolist()]
+        assert names == ["good.txt"]
 
 
 # =============================================================================

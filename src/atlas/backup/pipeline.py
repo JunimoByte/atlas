@@ -16,12 +16,14 @@ import platform
 import time
 from collections import defaultdict
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from atlas.backup import archive
 from atlas.backup import profile as Profile  # noqa: N812
 from atlas.backup import size as Size  # noqa: N812
-from atlas.backup.size import ScanTimeoutError
+from atlas.backup.disk import is_disk_full
+from atlas.backup.size import ScanError, ScanTimeoutError
 from atlas.lib import browsers
 
 # =============================================================================
@@ -37,6 +39,79 @@ LOGGER = logging.getLogger(__name__)
 MAX_RETRIES = 3
 RETRY_DELAY = 1.0
 SIGNAL_BATCH_INTERVAL = 0.5
+PROGRESS_BATCH_INTERVAL = 0.25
+
+
+class _ProgressTracker:
+    """Rate-limited byte progress calculator for backup archives."""
+
+    def __init__(
+        self,
+        total_bytes: int,
+        emit_fn: Callable[[int, int], None],
+        interval: float = PROGRESS_BATCH_INTERVAL,
+    ) -> None:
+        self.total_bytes = total_bytes
+        self.emit_fn = emit_fn
+        self.interval = interval
+        self.bytes_base = 0
+        self.current_browser_bytes = 0
+        self.last_emit_time = 0.0
+        self.last_emit_pct = -1
+
+    def make_chunk_callback(self) -> Optional[Callable[[int], None]]:
+        """Return a chunk callback for an archive compression attempt."""
+        if self.total_bytes <= 0:
+            return None
+
+        self.current_browser_bytes = 0
+
+        def on_chunk(chunk_len: int) -> None:
+            self.current_browser_bytes += chunk_len
+            now = time.monotonic()
+            if now - self.last_emit_time < self.interval:
+                return
+            total_so_far = self.bytes_base + self.current_browser_bytes
+            pct = min(
+                99, max(0, int((total_so_far / self.total_bytes) * 100))
+            )
+            if pct > self.last_emit_pct:
+                self.last_emit_time = now
+                self.last_emit_pct = pct
+                self.emit_fn(pct, 100)
+
+        return on_chunk
+
+    def on_browser_finished(
+        self, completed: int, total: int, succeeded: bool = True
+    ) -> Optional[Tuple[int, int]]:
+        """Commit browser bytes and report a successful archive's progress."""
+        browser_bytes = self.current_browser_bytes
+        self.current_browser_bytes = 0
+
+        if not succeeded:
+            return None
+
+        self.bytes_base += browser_bytes
+
+        if self.total_bytes <= 0:
+            return (completed, total)
+
+        if completed == total:
+            return (completed, total)
+
+        pct = min(
+            99,
+            max(
+                self.last_emit_pct,
+                int((self.bytes_base / self.total_bytes) * 100),
+            ),
+        )
+        if pct > self.last_emit_pct:
+            self.last_emit_pct = pct
+            return (pct, 100)
+        return None
+
 
 # =============================================================================
 # CLASSES
@@ -66,6 +141,7 @@ class Pipeline:
         estimated_callback: Optional[Callable[[str], None]] = None,
         no_browsers_found_callback: Optional[Callable[[], None]] = None,
         disk_space_error_callback: Optional[Callable[[str, str], None]] = None,
+        target_browser: Optional[str] = None,
     ) -> None:
         """Initialize the Pipeline.
 
@@ -75,6 +151,7 @@ class Pipeline:
             estimated_callback: Callback for estimated size.
             no_browsers_found_callback: Callback when no profiles are found.
             disk_space_error_callback: Callback for insufficient disk space.
+            target_browser: Optional specific browser name filter.
 
         """
         self._cancelled = False
@@ -84,7 +161,29 @@ class Pipeline:
         self.estimated_callback = estimated_callback
         self.no_browsers_found_callback = no_browsers_found_callback
         self.disk_space_error_callback = disk_space_error_callback
-        self.browsers = browsers.grab()
+        self.target_browser = target_browser
+        self.created_archives: List[Path] = []
+        self._total_bytes: int = 0
+        self._disk_full = False
+        self._all_skipped_empty = False
+
+        all_browsers = browsers.grab()
+        if target_browser and target_browser.strip():
+            normalized = target_browser.strip().casefold()
+            matched = {
+                k: v
+                for k, v in all_browsers.items()
+                if k.casefold() == normalized
+            }
+            if not matched:
+                matched = {
+                    k: v
+                    for k, v in all_browsers.items()
+                    if normalized in k.casefold()
+                }
+            self.browsers = matched
+        else:
+            self.browsers = all_browsers
 
     def __repr__(self) -> str:
         """Return a string representation of the Pipeline."""
@@ -137,9 +236,14 @@ class Pipeline:
     ) -> Any:
         """Retry a given operation up to MAX_RETRIES with exponential backoff.
 
-        Raises:
-            Exception: The last exception encountered if all retries fail.
+        Only transient errors (like general OSErrors) are retried. Logic errors
+        and definitive system errors (PermissionError, FileNotFoundError)
+        immediately raise.
 
+        Raises:
+            Exception: The last exception encountered if all retries fail,
+                       or immediately if the exception is not in the retry
+                       allowlist.
         """
         for attempt in range(MAX_RETRIES):
             if self.is_cancelled():
@@ -147,16 +251,25 @@ class Pipeline:
 
             try:
                 return operation(*args, **kwargs)
-            except (
-                PermissionError,
-                FileNotFoundError,
-                ScanTimeoutError,
-            ) as error:
+            except (ScanTimeoutError, ScanError, InterruptedError) as error:
                 LOGGER.debug(
-                    "Non-retryable error on attempt %d: %s", attempt + 1, error
+                    "Non-retryable operational error on attempt %d: %s",
+                    attempt + 1,
+                    error,
                 )
                 raise
-            except Exception as error:
+            except OSError as error:
+                if (
+                    isinstance(error, (PermissionError, FileNotFoundError))
+                    or is_disk_full(error)
+                ):
+                    LOGGER.debug(
+                        "Non-retryable OSError on attempt %d: %s",
+                        attempt + 1,
+                        error,
+                    )
+                    raise
+
                 if attempt < MAX_RETRIES - 1:
                     wait_time = RETRY_DELAY * (2**attempt)
                     LOGGER.warning(
@@ -173,7 +286,7 @@ class Pipeline:
                         MAX_RETRIES,
                         error,
                     )
-                    raise error
+                    raise
         return None
 
     # =========================================================================
@@ -189,7 +302,11 @@ class Pipeline:
         """
         LOGGER.info("Pipeline started")
 
-        matches = self.scan_profiles()
+        try:
+            matches = self.scan_profiles()
+        except Profile.ProfileScanError as error:
+            LOGGER.error("Profile scan failed: %s", error, exc_info=True)
+            return PipelineResult.FAILED
         if self.is_cancelled():
             return PipelineResult.CANCELLED
         if not matches:
@@ -204,11 +321,28 @@ class Pipeline:
         if self.is_cancelled():
             return PipelineResult.CANCELLED
 
-        if not self.perform_backup(matches):
-            if self.is_cancelled():
-                return PipelineResult.CANCELLED
+        backup_succeeded = self.perform_backup(matches)
+        return self._finalize_backup_result(backup_succeeded)
+
+    def _finalize_backup_result(
+        self, backup_succeeded: bool
+    ) -> PipelineResult:
+        """Translate backup outcome flags into the final PipelineResult."""
+        if self.is_cancelled():
+            return PipelineResult.CANCELLED
+        if self._disk_full:
+            self._emit(
+                self.disk_space_error_callback,
+                Size.format_size(self._total_bytes),
+                "Unknown",
+            )
+            return PipelineResult.INSUFFICIENT_DISK_SPACE
+        if not backup_succeeded:
             LOGGER.error("Pipeline finished with backup errors.")
             return PipelineResult.FAILED
+        if self._all_skipped_empty:
+            self._emit(self.no_browsers_found_callback)
+            return PipelineResult.NO_BROWSERS_FOUND
 
         LOGGER.info("Pipeline complete.")
         return PipelineResult.SUCCESS
@@ -255,13 +389,16 @@ class Pipeline:
                     Profile.find_profile,
                     browser,
                     os_name,
-                    browsers_data=self.browsers,
+                    self.browsers,
                 )
 
                 if profiles:
                     browser_matches[browser].extend(profiles)
-            except Exception:
+            except Exception as error:
                 LOGGER.exception("Error scanning %s", browser)
+                raise Profile.ProfileScanError(
+                    f"Could not scan {browser}: {error}"
+                ) from error
             finally:
                 scanned += 1
                 now = time.monotonic()
@@ -283,30 +420,52 @@ class Pipeline:
         return browser_matches
 
     def estimate_size(self, browser_matches: Dict[str, List[str]]) -> int:
-        """Estimate total size of profiles in bytes."""
-        # Flatten unique paths efficiently
-        unique_paths = {
+        """Estimate total size of profiles in bytes.
+
+        Sizes are cached per unique path to avoid scanning the same folder
+        multiple times, but the final sum accounts for shared paths being
+        written to multiple ZIP archives.
+        """
+        all_paths = [
             p for paths in browser_matches.values() for p in paths if p
-        }
-        total_profiles = len(unique_paths)
+        ]
+        total_profiles = len(all_paths)
         processed = 0
         total_size = 0
         last_emit_time = time.monotonic()
+        path_size_cache: Dict[str, int] = {}
 
-        for path_str in unique_paths:
+        for path_str in all_paths:
             if self.is_cancelled():
                 return total_size
 
             try:
-                size = self._retry_operation(Size.get_directory_size, path_str)
+                if path_str not in path_size_cache:
+                    size = self._retry_operation(
+                        Size.get_directory_size, path_str, self.is_cancelled
+                    )
+                    path_size_cache[path_str] = size
+                else:
+                    size = path_size_cache[path_str]
 
                 if size is not None:
                     total_size += size
-            except ScanTimeoutError:
+            except ScanTimeoutError as error:
                 LOGGER.error(
-                    "Size scan timed out for %s — "
-                    "estimate is unreliable, blocking disk check.",
+                    "Size scan timed out for %s: %s. "
+                    "Estimate is unreliable, blocking "
+                    "disk check.",
                     path_str,
+                    error,
+                )
+                return -1
+            except ScanError as error:
+                LOGGER.error(
+                    "Size scan incomplete for %s: %s. "
+                    "Estimate is unreliable, blocking "
+                    "disk check.",
+                    path_str,
+                    error,
                 )
                 return -1
             except Exception as error:
@@ -331,10 +490,13 @@ class Pipeline:
 
         LOGGER.info("Estimated total size: %s", formatted_size)
         self._emit(self.estimated_callback, formatted_size)
+        self._total_bytes = max(0, total_size)
 
         return total_size
 
-    def perform_backup(self, browser_matches: Dict[str, List[str]]) -> bool:
+    def perform_backup(  # noqa: C901
+        self, browser_matches: Dict[str, List[str]]
+    ) -> bool:
         """Compress profiles into ZIP archives.
 
         Note: browser_matches keys are unique browser names.
@@ -343,14 +505,22 @@ class Pipeline:
             bool: True if every archive is created successfully.
 
         """
+        self.created_archives = []
+        self._disk_full = False
+        self._all_skipped_empty = False
         total = len(browser_matches)
         completed = 0
         backup_succeeded = True
+        tracker = _ProgressTracker(
+            getattr(self, "_total_bytes", 0),
+            lambda cur, tot: self._emit(self.progress_callback, cur, tot),
+        )
 
         for browser_name, paths in browser_matches.items():
             if self.is_cancelled():
                 return False
 
+            archive_succeeded = False
             try:
                 zip_name = f"{browser_name}.zip"
                 LOGGER.info(
@@ -366,22 +536,44 @@ class Pipeline:
                     paths,
                     zip_name,
                     cancel_callback=self.is_cancelled,
+                    progress_callback=tracker.make_chunk_callback(),
                 )
                 gc.collect()
 
+                if self.is_cancelled():
+                    return False
+
                 if result is not None:
+                    self.created_archives.append(result)
+                    completed += 1
+                    archive_succeeded = True
                     LOGGER.info("Archive created: %s", zip_name)
-                elif not self._cancelled:
+                else:
                     backup_succeeded = False
-                    LOGGER.error("Failed to create archive: %s", zip_name)
+                    if not self._cancelled:
+                        LOGGER.error("Failed to create archive: %s", zip_name)
 
             except FileNotFoundError as error:
-                LOGGER.warning("Skipped archive %s: %s", zip_name, error)
+                LOGGER.warning("Skipped empty archive %s: %s", zip_name, error)
+            except OSError as error:
+                if is_disk_full(error):
+                    LOGGER.critical("Disk full during backup: %s", error)
+                    self._disk_full = True
+                    return False
+                backup_succeeded = False
+                LOGGER.exception("Error zipping %s", browser_name)
             except Exception:
                 backup_succeeded = False
                 LOGGER.exception("Error zipping %s", browser_name)
             finally:
-                completed += 1
-                self._emit(self.progress_callback, completed, total)
+                prog = tracker.on_browser_finished(
+                    completed, total, archive_succeeded
+                )
+                if prog is not None:
+                    self._emit(self.progress_callback, prog[0], prog[1])
 
+        if self.is_cancelled():
+            return False
+
+        self._all_skipped_empty = backup_succeeded and completed == 0
         return backup_succeeded

@@ -7,7 +7,7 @@
       <img src="https://github.com/JunimoByte/atlas/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status">
     </a>
     <a href="https://www.python.org/">
-      <img src="https://img.shields.io/badge/python-3.8%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.8 or later">
+      <img src="https://img.shields.io/badge/python-3.8%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.8+">
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg" alt="License: AGPL-3.0-or-later">
@@ -15,107 +15,119 @@
   </p>
 </div>
 
-## Information
-
-Atlas creates portable ZIP backups of browser profiles while not writing to any browser directory, ever.
+Atlas creates portable, lightweight ZIP backups of browser profiles while
+never writing to any browser directory.
 
 ## Features
 
-- Supports 250+ Chromium, Gecko, and legacy browser variants.
-- Excludes caches and temporary data, often reducing a 1 GB+ profile to about 100 MB while preserving settings, history, and bookmarks.
-- Uses a strictly read-only source model and atomically creates ZIP archives in a user-selected location.
-- Supports Windows 7 through 11, Linux (glibc 2.31+), Windows portable executables, Linux AppImage and Debian packages, and Python-package installs.
-- CI builds the Linux payload and runs Atlas tests in a network-disabled container; startup networking attempts fail the build.
+- **300+ Supported Browsers:** Comprehensive auto-detection for Chromium,
+  Gecko, and legacy engines (Firefox, Chrome, Brave, Zen, LibreWolf,
+  Waterfox, Floorp, Vivaldi, Arc, and hundreds more).
+- **Intelligent Cache Stripping:** Excludes caches and disposable data,
+  often shrinking 1 GB+ profiles to ~100 MB while preserving bookmarks,
+  history, extensions, and preferences.
+- **Strictly Read-Only:** Live browser folders are opened exclusively in
+  read-only mode and are never modified, written to, or altered.
+- **Headless & Automation Ready:** Full graphical interface and headless
+  CLI mode (`--cli`) with cron-safe logging.
+- **Cross-Platform:** Native support for Windows (7 through 11), Linux
+  (glibc 2.31+), and macOS.
 
-## Requirements
+## Privacy & Offline Guarantee
 
-- Python 3.8+
-- PyQt6 6.0+ (PyQt5 is the fallback for Windows 7)
-- Linux builds: glibc 2.31+; Ubuntu 20.04 LTS is the preferred baseline
+Atlas is engineered from the ground up to respect user privacy:
 
-For Linux builds, first run:
+- **100% Offline:** Zero telemetry, analytics, crash reporting, or cloud sync.
+- **Physical Network Exclusion:** Standalone binary builds physically exclude
+  standard networking libraries (`socket`, `ssl`, `http`, `QtNetwork`).
+- **No Credential Decryption:** Atlas never decrypts DPAPI credentials,
+  master keys, or saved browser passwords.
+- **Local Ownership:** All archives remain on your local storage under your
+  complete control.
 
-```bash
-source scripts/setup_dev.sh
-```
+> [!NOTE]
+> CI builds the Linux payload and executes the test suite in a
+> network-disabled container. Any attempt by the application to initiate
+> a network connection immediately fails the build.
 
-The setup script checks XCB/XWayland libraries for reliable Qt startup and asks before installing missing dependencies.
+For full details, see the [Privacy Policy](PRIVACY.md).
 
-## Install and run
+## Quickstart
+
+### Prebuilt Binaries
+
+Download native executables and packages from [Releases](https://github.com/JunimoByte/atlas/releases):
+
+- **Windows:** Standalone portable `.exe`, Inno Setup installer, or MSIX
+  package
+- **Linux:** Standalone `.AppImage` or Flatpak (`.flatpak`) bundle
+
+### Install with pip
 
 ```bash
 pip install .
-atlas
+atlas                          # Launch GUI
+atlas --cli                    # Headless backup (default: Downloads/Backup)
+atlas --cli --list             # Inspect detected browser profiles
+atlas --cli --browser firefox  # Back up a specific browser
+atlas --cli -o /mnt/backups -C # Back up to custom directory and verify CRC-32
+atlas --cli --json             # Machine-readable JSON output
 ```
 
-For development:
+## How It Works
 
-```bash
-pip install -e ".[dev]"
-python -m atlas.main
-```
+1. **Auto-Detection:** Atlas scans standard locations across your system
+   to identify installed browsers and their active profiles.
+2. **Selective Archiving:** Disposable caches, crash dumps, and temporary
+   files are bypassed during archive creation.
+3. **Atomic Packaging:** Profiles are packaged into standard, non-proprietary
+   ZIP archives.
+4. **Transparent Restoration:** Because backups use standard folder layouts,
+   restoring a profile is as simple as unzipping the archive back into the
+   browser profile folder.
 
-## Test
+## Development
+
+### Setup Environment
+
+- **Linux / macOS** (`bash` or `zsh`):
+  ```bash
+  source scripts/setup_dev.sh
+  ```
+- **Windows** (Command Prompt or PowerShell):
+  ```cmd
+  scripts\setup_dev.bat
+  ```
+
+### Running Tests
 
 ```bash
 pytest
-```
 
-For headless Linux or CI execution:
-
-```bash
+# Headless Linux or CI execution:
 QT_QPA_PLATFORM=offscreen pytest
 ```
 
-## Build
+### Building Releases
 
-### Windows portable executable
+| Target Platform | Command | Output Artifact |
+| :--- | :--- | :--- |
+| **Windows** | `scripts\build_windows.bat` | `dist/*-Portable.exe` & installer |
+| **Linux AppImage** | `bash scripts/build_appimage.sh` | `dist/*.AppImage` |
+| **Linux Flatpak** | `bash scripts/build_flatpak.sh` | `dist/*.flatpak` |
 
-```bash
-pyinstaller main.spec
-```
-
-The output is `dist/Atlas-x86_64-Portable.exe` for a 64-bit Python build or
-`dist/Atlas-x86-Portable.exe` for a 32-bit build. The Inno Setup installer
-uses the matching file automatically and installs it without `-Portable`.
-
-### Linux AppImage
-
-```bash
-bash scripts/build_appimage.sh
-```
-
-This creates `dist/Atlas-<architecture>.AppImage` from an onedir payload, avoiding PyInstaller one-file extraction at launch. If `appimagetool` is absent, the script asks before downloading it to `~/.local/bin`; declining or a failed download still leaves a ready-to-package AppDir at `dist/Atlas.AppDir`.
-
-Linux uses `assets/icons/Icon.svg` for the application and AppImage icon.
-
-### Debian/Ubuntu package
-
-```bash
-bash scripts/build_deb.sh
-```
-
-This creates an artifact such as `dist/Atlas-x86_64.deb`, matching the
-AppImage naming scheme. It reuses the same Linux onedir payload as the
-AppImage, keeps Atlas under `/opt/atlas`, and adds only the normal launcher
-and desktop-entry integration files. `dpkg-deb` is required (it is normally
-provided by the `dpkg` package).
-
-Install a built package with:
-
-```bash
-sudo apt install ./dist/Atlas-x86_64.deb
-```
+*For advanced packaging options and platform notes, see the [docs](docs/).*
 
 ## Structure
 
 | Location | Purpose |
-| --- | --- |
-| `src/atlas/` | Application code and tests |
-| `configs/` | Browser definitions and backup policy |
-| `assets/` | Application images and icons |
-| `scripts/` | Setup and build scripts |
+| :--- | :--- |
+| `src/atlas/` | Application code and unit tests |
+| `configs/` | Browser profiles, rules, and blacklist |
+| `assets/` | Application icons and graphics |
+| `scripts/` | Environment setup and build scripts |
 | `installer/` | Platform packaging metadata |
+| `docs/` | Architecture and platform documentation |
 
 ## License
 

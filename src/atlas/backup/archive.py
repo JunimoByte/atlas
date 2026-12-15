@@ -11,15 +11,25 @@ Handles safe compression of browser profile directories with error handling.
 import itertools
 import logging
 import os
+import stat
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Optional, Tuple, Union
+from typing import (
+    BinaryIO,
+    Callable,
+    Dict,
+    Iterable,
+    Optional,
+    Tuple,
+    Union,
+)
 
 from atlas.backup.attribute import create_zip_info
-from atlas.backup.disk import relative_zip_path, safe_unlink
+from atlas.backup.disk import is_disk_full, relative_zip_path, safe_unlink
 from atlas.backup.filter import scan_files
 from atlas.lib.directories import get_downloads_dir
+from atlas.lib.system import is_junction
 
 # =============================================================================
 # LOGGING
@@ -31,7 +41,7 @@ LOGGER = logging.getLogger(__name__)
 # CONSTANTS
 # =============================================================================
 
-CHUNK_SIZE = 64 * 1024
+CHUNK_SIZE = 1024 * 1024
 ATLAS_SUBDIR = "Backup"
 ZIP_OUTPUT_DIR = None  # type: Optional[Path]
 
@@ -43,7 +53,7 @@ ZIP_OUTPUT_DIR = None  # type: Optional[Path]
 def _get_default_output_dir() -> Path:
     """Return the default output directory inside Downloads.
 
-    The path is ``<Downloads>/Atlas`` where ``<Downloads>``
+    The path is ``<Downloads>/Backup`` where ``<Downloads>``
     is resolved by :func:`get_downloads_dir`.
 
     Returns:
@@ -71,6 +81,42 @@ def get_zip_output_dir() -> Path:
     output_dir = ZIP_OUTPUT_DIR.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     return output_dir
+
+
+def set_zip_output_dir(path: Optional[Union[str, Path]] = None) -> Path:
+    """Override or reset the ZIP archive output directory.
+
+    Args:
+        path: Optional custom destination directory. If None, resets to
+            the default ``<Downloads>/Backup`` location.
+
+    Returns:
+        Path: The resolved, validated output directory path.
+
+    Raises:
+        ValueError: If path is an empty string or invalid.
+        NotADirectoryError: If path points to an existing regular file.
+        OSError: If directory creation fails.
+
+    """
+    global ZIP_OUTPUT_DIR  # noqa: WPS420
+
+    if path is None:
+        ZIP_OUTPUT_DIR = None
+        return get_zip_output_dir()
+
+    if isinstance(path, str) and not path.strip():
+        raise ValueError("Output directory path cannot be empty.")
+
+    resolved = Path(path).resolve()
+    if resolved.is_file():
+        raise NotADirectoryError(
+            f"Output path is an existing file: {resolved}"
+        )
+
+    resolved.mkdir(parents=True, exist_ok=True)
+    ZIP_OUTPUT_DIR = resolved
+    return ZIP_OUTPUT_DIR
 
 
 def generate_zip_name() -> str:
@@ -125,11 +171,91 @@ def _resolve_output_zip_path(zip_name: str) -> Path:
     return zip_path
 
 
+def _stream_file_to_zip_entry(
+    src_file: BinaryIO,
+    dest_file: BinaryIO,
+    file_path: Path,
+    cancel_callback: Optional[Callable[[], bool]] = None,
+    chunk_callback: Optional[Callable[[int], None]] = None,
+) -> bool:
+    """Stream chunks from source file to ZIP entry."""
+    bytes_written = 0
+    read = src_file.read
+    while True:
+        if cancel_callback and cancel_callback():
+            return False
+        try:
+            chunk = read(CHUNK_SIZE)
+        except OSError as error:
+            if is_disk_full(error):
+                LOGGER.error("Disk full during backup: %s", error)
+                raise
+            if bytes_written > 0:
+                LOGGER.error(
+                    "I/O error mid-stream reading %s: %s",
+                    file_path,
+                    error,
+                )
+                raise
+            LOGGER.warning(
+                "Skipped reading (file in use): %s - %s",
+                file_path,
+                error,
+            )
+            return False
+
+        if not chunk:
+            break
+
+        if cancel_callback and cancel_callback():
+            return False
+
+        try:
+            dest_file.write(chunk)
+        except OSError as error:
+            LOGGER.error(
+                "Target storage write failure for %s: %s",
+                file_path,
+                error,
+            )
+            raise
+
+        bytes_written += len(chunk)
+        if chunk_callback:
+            chunk_callback(len(chunk))
+    return True
+
+
+def _lstat_regular_source_file(file_path: Path) -> Optional[os.stat_result]:
+    """Return ``os.lstat`` when ``file_path`` is a non-link regular file."""
+    try:
+        st = os.lstat(file_path)
+    except OSError as error:
+        LOGGER.warning(
+            "Skipped (I/O error / file in use): %s - %s",
+            file_path,
+            error,
+        )
+        return None
+
+    if not stat.S_ISREG(st.st_mode) or is_junction(file_path):
+        LOGGER.warning("Skipping non-regular file/link: %s", file_path)
+        return None
+
+    return st
+
+
+def _is_regular_source_file(file_path: Path) -> bool:
+    """Return True when file_path is a non-link, non-junction regular file."""
+    return _lstat_regular_source_file(file_path) is not None
+
+
 def _write_file_to_zip(
     zip_file: zipfile.ZipFile,
     file_path: Path,
     zip_info: zipfile.ZipInfo,
     cancel_callback: Optional[Callable[[], bool]] = None,
+    chunk_callback: Optional[Callable[[int], None]] = None,
 ) -> bool:
     """Write a single file to the ZIP archive.
 
@@ -138,6 +264,7 @@ def _write_file_to_zip(
         file_path: Path to the source file.
         zip_info: ZipInfo object for the file.
         cancel_callback: Optional cancellation check.
+        chunk_callback: Optional callback receiving bytes written per chunk.
 
     Returns:
         bool: True if written successfully, False if cancelled or skipped
@@ -148,18 +275,13 @@ def _write_file_to_zip(
             it as a fatal archive failure.
 
     """
+    # Re-verify right before open(): a file swapped to a FIFO or symlink after
+    # scanning would otherwise block indefinitely or dereference outside root.
+    if not _is_regular_source_file(file_path):
+        return False
+
     try:
-        with file_path.open("rb") as src_file:
-            with zip_file.open(zip_info, "w") as dest_file:
-                read = src_file.read
-                while True:
-                    chunk = read(CHUNK_SIZE)
-                    if not chunk:
-                        break
-                    if cancel_callback and cancel_callback():
-                        return False
-                    dest_file.write(chunk)
-        return True
+        src_file = file_path.open("rb")
     except OSError as error:
         LOGGER.warning(
             "Skipped (I/O error / file in use): {} - {}".format(
@@ -167,6 +289,22 @@ def _write_file_to_zip(
             )
         )
         return False
+
+    try:
+        with src_file:
+            with zip_file.open(zip_info, "w") as dest_file:
+                return _stream_file_to_zip_entry(
+                    src_file,
+                    dest_file,
+                    file_path,
+                    cancel_callback,
+                    chunk_callback,
+                )
+    except OSError as error:
+        if is_disk_full(error):
+            LOGGER.error("Disk full during backup: %s", error)
+            raise
+        raise
     except Exception:
         raise
 
@@ -217,11 +355,19 @@ def _archive_root_names(sources: Iterable[Path]) -> Dict[Path, str]:
     return archive_root_names
 
 
-def write_zip(
+def _get_temp_zip_path(zip_path: Path) -> Path:
+    """Return a unique temporary ZIP path in the same directory."""
+    # Use os.urandom instead of uuid so frozen builds can keep uuid excluded.
+    token = f"{os.getpid()}_{os.urandom(4).hex()}"
+    return zip_path.with_name(f"{zip_path.stem}.{token}.zip.tmp")
+
+
+def write_zip(  # noqa: C901
     files: Iterable[Tuple[Path, Path]],
     zip_path: Path,
     cancel_callback: Optional[Callable[[], bool]] = None,
     archive_root_names: Optional[Dict[Path, str]] = None,
+    progress_callback: Optional[Callable[[int], None]] = None,
 ) -> None:
     """Write files to a ZIP archive safely.
 
@@ -236,14 +382,17 @@ def write_zip(
             check for cancellation.
         archive_root_names (Optional[Dict[Path, str]]): Archive directory
             name assigned to each source root.
+        progress_callback (Optional[Callable[[int], None]]): Callback
+            receiving chunk bytes written.
 
     Raises:
         RuntimeError: If a file cannot be written safely to the archive.
 
     """
-    temp_zip_path = zip_path.with_suffix(".zip.tmp")
+    temp_zip_path = _get_temp_zip_path(zip_path)
     archive_created = False
 
+    files_written = 0
     try:
         with zipfile.ZipFile(
             temp_zip_path,
@@ -251,10 +400,15 @@ def write_zip(
             zipfile.ZIP_DEFLATED,
             allowZip64=True,
             strict_timestamps=False,
+            compresslevel=1,
         ) as zip_file:
             for base_path, file_path in files:
                 if cancel_callback and cancel_callback():
                     return
+
+                st = _lstat_regular_source_file(file_path)
+                if st is None:
+                    continue
 
                 try:
                     rel_path = relative_zip_path(file_path, base_path)
@@ -264,23 +418,39 @@ def write_zip(
                         else None
                     )
                     if archive_root_name:
-                        _, relative_file_path = rel_path.split("/", 1)
+                        parts = rel_path.split("/", 1)
+                        relative_file_path = (
+                            parts[1] if len(parts) == 2 else rel_path
+                        )
                         rel_path = "{}/{}".format(
                             archive_root_name, relative_file_path
                         )
-                    zip_info = create_zip_info(file_path)
+                    zip_info = create_zip_info(file_path, stat_result=st)
                     zip_info.filename = rel_path
 
                     # Write file contents to ZIP.
                     # Returns False only for cancellation or access errors
                     # (both are safe to skip). Unexpected failures raise.
-                    did_write = _write_file_to_zip(
-                        zip_file, file_path, zip_info, cancel_callback
-                    )
+                    if progress_callback:
+                        did_write = _write_file_to_zip(
+                            zip_file,
+                            file_path,
+                            zip_info,
+                            cancel_callback,
+                            progress_callback,
+                        )
+                    else:
+                        did_write = _write_file_to_zip(
+                            zip_file,
+                            file_path,
+                            zip_info,
+                            cancel_callback,
+                        )
                     if not did_write:
                         if cancel_callback and cancel_callback():
                             return
                         continue
+                    files_written += 1
 
                 except Exception as error:
                     LOGGER.warning(
@@ -291,7 +461,11 @@ def write_zip(
                     raise
 
         # Validate and finalize
-        if not temp_zip_path.exists() or temp_zip_path.stat().st_size == 0:
+        if (
+            not temp_zip_path.exists()
+            or files_written == 0
+            or temp_zip_path.stat().st_size <= 22
+        ):
             raise RuntimeError(
                 "Zip creation produced an empty or missing archive"
             )
@@ -313,6 +487,7 @@ def compress(  # noqa: C901
     source: Union[str, Path, list],
     zip_name: Optional[str] = None,
     cancel_callback: Optional[Callable[[], bool]] = None,
+    progress_callback: Optional[Callable[[int], None]] = None,
 ) -> Optional[Path]:
     """Compress one or multiple directories into a ZIP archive safely.
 
@@ -321,6 +496,8 @@ def compress(  # noqa: C901
         zip_name (Optional[str]): Name of the output ZIP file.
         cancel_callback (Optional[Callable[[], bool]]): Function to
             check for cancellation.
+        progress_callback (Optional[Callable[[int], None]]): Callback
+            receiving chunk bytes written.
 
     Returns:
         Optional[Path]: Path to the created ZIP archive, or None if failed.
@@ -349,6 +526,11 @@ def compress(  # noqa: C901
 
     try:
         zip_path = _resolve_output_zip_path(zip_name)
+    except OSError as error:
+        if is_disk_full(error):
+            raise
+        LOGGER.error("Invalid zip output path: %s", error)
+        return None
     except ValueError as error:
         LOGGER.error("Invalid zip output path: %s", error)
         return None
@@ -372,6 +554,7 @@ def compress(  # noqa: C901
             zip_path,
             cancel_callback,
             _archive_root_names(sources),
+            progress_callback=progress_callback,
         )
 
         if cancel_callback and cancel_callback():
@@ -384,8 +567,33 @@ def compress(  # noqa: C901
     except FileNotFoundError:
         # Re-raise so the pipeline can gracefully skip this archive
         raise
-    except Exception as error:
+    except OSError as error:
+        safe_unlink(zip_path)
+        if is_disk_full(error):
+            raise
         LOGGER.error("Failed to create zip archive: {}".format(error))
-        temp_zip_path = zip_path.with_suffix(".zip.tmp")
-        safe_unlink(temp_zip_path)
         return None
+    except Exception as error:
+        safe_unlink(zip_path)
+        LOGGER.error("Failed to create zip archive: {}".format(error))
+        return None
+
+
+def verify_archive(archive_path: Path) -> Tuple[bool, Optional[str], int]:
+    """Verify CRC-32 checksums of all files in a ZIP archive.
+
+    Args:
+        archive_path: Path to the ZIP archive to test.
+
+    Returns:
+        Tuple[bool, Optional[str], int]: (is_valid, corrupt_entry, file_count)
+    """
+    try:
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            corrupt = zf.testzip()
+            count = len(zf.infolist())
+            if corrupt is not None:
+                return False, corrupt, count
+            return True, None, count
+    except Exception as err:
+        return False, str(err), 0

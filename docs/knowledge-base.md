@@ -9,19 +9,24 @@ user-controlled output location.
 
 ## Supported Environments
 
-Atlas is intended to run on Linux (glibc 2.31+) and Windows 7 or later. The
-supported runtime is Python 3.8 or newer. Qt is supplied by PyQt6 when
-available, with PyQt5 selected as a fallback. Ubuntu 20.04 LTS is the
-recommended Linux build baseline because it provides a broad compatibility
-foundation for newer Linux desktop systems.
+Atlas is intended to run across Windows (NT), Linux (glibc 2.31+), and macOS
+(Windows 7 or later, Linux with glibc 2.31+). The supported runtime is
+Python 3.8 or newer. Qt is supplied by PyQt6 when available, with PyQt5
+selected as a fallback. Ubuntu 20.04 LTS is the recommended Linux build
+baseline because it provides a broad compatibility foundation for newer
+Linux desktop systems.
 
 Linux configuration is performed before the Qt binding is imported. Atlas uses
 XWayland/XCB for stable decorations and window flags, including on tiling
 window managers. Users may explicitly select another backend with
-`QT_QPA_PLATFORM`. Atlas does not load host-system Qt theme plugins into its
-portable runtime, because their Qt ABI may not match the bundled Ubuntu 20.04
-runtime. Frozen Linux builds also suppress incompatible system GIO modules and
-the ATK bridge warning. The UI accommodates tiling window managers by using a
+`QT_QPA_PLATFORM`. Atlas bundles Qt's GTK3 platform theme plugin
+(`libqgtk3.so`) along with the complete Ubuntu 20.04 GTK3 runtime libraries
+(`libgtk-3.so.0`, `libgdk-3.so.0`, `libcairo.so.2`, `libpango-1.0.so.0`, etc.)
+so native GTK theming (Yaru, Adwaita, dark mode, fonts, icons) applies
+smoothly across modern distros (Ubuntu 20.04–26.04) without ABI crashes.
+Frozen Linux builds also suppress incompatible host GIO modules
+(`GIO_MODULE_DIR=""`) and the ATK accessibility bridge warning
+(`NO_AT_BRIDGE=1`). The UI accommodates tiling window managers by using a
 normal resizable window; on other desktops it uses a fixed-size dialog.
 
 `scripts/setup_dev.sh` checks the XCB runtime libraries retained for X11
@@ -31,13 +36,27 @@ backend with `QT_QPA_PLATFORM`.
 ## Startup and Application Flow
 
 The executable entry point is `atlas.main`, also exposed as the `atlas`
-console command. Startup follows this order:
+console command. The bootstrapper delegates argument parsing and version
+resolution to `atlas.args` and routes execution:
 
+**Graphical Mode (`gui.py`)**:
 1. Refuse elevated/admin execution.
 2. Load and validate browser and path-type configuration.
 3. Create `QApplication` and the main `Window`.
 4. Initialize the window theme, application icon, and backdrop.
 5. Enter the Qt event loop.
+
+**CLI Mode (`cli.py`)**:
+1. Refuse elevated/admin execution (prints warning).
+2. Load and validate browser configuration.
+3. If `-l` / `--list` is specified, discover profiles, output results (or
+   stream JSON if `--json`), and exit without performing backup I/O.
+4. Filter targets if `-b` / `--browser` is provided.
+5. Apply custom output directory if `-o` / `--output` is specified.
+6. Construct `Pipeline` with console standard output callbacks (or quiet
+   suppression if `-q` / `--quiet`).
+7. Execute pipeline, verify archive CRC-32 integrity if `-C` / `--verify`
+   is requested, emit results (text or JSON), and exit.
 
 The backup operation follows a separate staged flow:
 
@@ -94,24 +113,42 @@ disk-space errors, no-profile results, and worker failures.
 tracks it with `IDLE`, `RUNNING`, `SUCCESS`, `EMPTY`, `BLOCKED`,
 `CANCELLING`, and `FAILED` states. It deploys `backup.worker.Worker` in a
 `QThread`, forwards its events through `Signals`, and updates elapsed time
-every 300 milliseconds. Cancellation requests cooperative pipeline shutdown,
-then waits for thread completion and cleans up the worker.
+every 300 milliseconds. Cancellation is non-blocking. Window cleanup waits
+for the worker to stop; if that wait times out, the close event is ignored so
+Qt objects are never destroyed while the worker is running.
+
+The Linux/POSIX folder opener runs outside the UI thread. When it cannot open
+a folder, it sends a queued signal to a QObject owned by the QApplication
+thread. Background helpers must never create dialogs or mutate widgets.
 
 `backup.worker.Worker` is only a Qt adapter. The backup workflow itself is
 implemented in the Qt-free `backup.pipeline.Pipeline`, which can be used from
-tests and headless code through `backup.runner.run_pipeline`.
+tests and headless code directly without `QApplication`.
 
 ## Backup Data Flow
 
 Browser definitions come from `configs/browsers.json`; path expansion types
 come from `configs/types.json`. `lib.browsers.verify_entries` validates and
-caches these files during startup, then exposes a read-only mapping.
+caches the browser list during startup, while `backup.profile` loads and caches
+the path types. Both expose their results transparently.
+
+OS keys in these configuration files (`Windows`, `Linux`, `Macos`) are
+agnostic. They are mapped dynamically via
+`lib.system.normalize_os_key` to match the current platform
+(`platform.system()`).
 
 For each configured browser, `Pipeline.scan_profiles` resolves candidate
 locations for the current operating system and verifies profile signatures.
-It reports scan status in batches. Found profile directories are deduplicated
-before size estimation. The pipeline then checks free space at the output
-location and creates one archive per browser, reporting archive progress.
+The path-type configuration is loaded once, but wildcard expansion and profile
+validation are evaluated against the live filesystem on every scan. It reports
+scan status in batches. Found profile directories are deduplicated before size
+estimation. The pipeline then checks free space at the output location and
+creates one archive per browser, reporting archive progress.
+
+Size estimation is all-or-nothing for disk-space decisions. Cancellation,
+timeout, or unexpected filesystem I/O failures make the estimate unreliable
+and block the backup. Storage exhaustion during archive creation is reported
+as insufficient space rather than as a successful or partially complete run.
 
 Archive creation streams files into a temporary ZIP, validates it, and uses
 an atomic replace to publish the finished archive. Filtering excludes unsafe
@@ -122,18 +159,19 @@ the scan and write process.
 
 ## Filesystem and OS Integration
 
-The normal archive destination is an `Atlas` directory under Downloads.
+The normal archive destination is a `Backup` directory under Downloads.
 Downloads resolution is platform specific:
 
 - Windows: known-folder API, registry, user Downloads directory, then an
   executable-adjacent fallback.
-- Linux/BSD: XDG user directory configuration, `XDG_DOWNLOAD_DIR`, user
+- Linux: XDG user directory configuration, `XDG_DOWNLOAD_DIR`, user
   Downloads directory, then an executable-adjacent fallback.
 - macOS: user Downloads directory.
 
 After success, the interface can open the output directory using the native
-file manager (`os.startfile` on Windows and `xdg-open` on Linux). The program
-does not require network access, telemetry, or elevated permissions.
+file manager (`os.startfile` on Windows, `open` on macOS, and
+`lib.integration` on Linux/POSIX). The program does not require network access,
+telemetry, or elevated permissions.
 
 ## Themes and Packaged Resources
 
@@ -142,6 +180,12 @@ paths for both source and PyInstaller builds. Windows receives registry-based
 light/dark styling, DWM title-bar styling where available, and live theme
 updates on supported Qt versions. Other platforms use Qt-provided theme
 information with safe fallbacks.
+
+`lib.read.load_json` resolves required configuration from the source checkout,
+installed wheel data, or a frozen bundle. `pyproject.toml` and `MANIFEST.in`
+must both include the required JSON files. See
+[Runtime Contracts](runtime-contracts.md) for the lookup order and platform
+Qt installation policy.
 
 `main.spec` creates the Windows-style portable executable. `appimage.spec`
 creates a Linux onedir payload in `dist/Atlas.AppDir/usr/bin`, keeping the
@@ -153,13 +197,9 @@ still leaves the AppDir ready for manual packaging. Both specs omit web
 engines, network-capable Qt modules, and unrelated frameworks to preserve the
 offline-first runtime.
 
-`scripts/build_deb.sh` reuses that same Linux onedir payload to create a
-native Debian package. The packaged application remains isolated in
-`/opt/atlas`; the package adds only a launcher in `/usr/bin`, a desktop entry,
-and license metadata. It requires the standard `dpkg-deb` tool but does not
-install build or runtime dependencies system-wide. The Debian desktop entry
-uses the bundled SVG icon directly rather than adding a separate icon-theme
-asset tree.
+`scripts/build_flatpak.sh` packages the application as a sandboxed Flatpak
+using the manifest and metadata in `installer/flatpak/`
+(`io.github.junimobyte.Atlas.yml`).
 
 Both PyInstaller specs enforce the offline packaging policy for PyQt5 and
 PyQt6 equally. They explicitly exclude Qt networking, web-engine, WebSocket,
@@ -181,11 +221,9 @@ The Windows spec names releases from the Python interpreter bitness:
 `Atlas-x86_64-Portable.exe` for 64-bit Python and
 `Atlas-x86-Portable.exe` for 32-bit Python. `installer/Atlas.iss` detects the
 available portable build and installs it as the corresponding
-`Atlas-<architecture>.exe`.
-
-The Debian build uses the matching release-artifact convention, such as
-`Atlas-x86_64.deb`. Its internal Debian package metadata still uses the
-required Debian architecture identifiers, such as `amd64`.
+`Atlas-<architecture>.exe`. `installer/msix/` provides the AppxManifest
+template, visual assets, and submission guidance for packaging the Windows
+build into an MSIX package for Microsoft Store distribution.
 
 `assets/icons/Icon.svg` is the Linux icon source. The application window and
 AppImage root both use that SVG directly. Windows uses its native icon asset
@@ -195,19 +233,27 @@ separately.
 
 | Location | Responsibility |
 | --- | --- |
-| `src/atlas/main.py` | Startup checks and Qt application launch. |
-| `src/atlas/compatibility/qt.py` | Qt binding selection and Linux pre-Qt setup. |
+| `src/atlas/__main__.py` | Direct execution module (`python -m atlas`). |
+| `src/atlas/main.py` | Bootstrapper router; delegates to GUI or CLI. |
+| `src/atlas/gui.py` | Graphical entry point (Qt application launch). |
+| `src/atlas/cli.py` | Headless entry point (CLI application launch). |
+| `src/atlas/args.py` | CLI argument parser and version resolution. |
+| `src/atlas/compatibility/qt.py` | Qt binding selection and Linux setup. |
 | `src/atlas/ui/interface.py` | Static main-dialog widgets and layout. |
-| `src/atlas/display/` | Window modes, controller, signals, controls, dialogs. |
-| `src/atlas/backup/` | Discovery, sizing, validation, filtering, and archiving. |
-| `src/atlas/lib/` | Configuration, themes, permissions, folders, OS integration. |
-| `configs/` | Browser locations, path types, and blacklist policy. |
-| `main.spec` | PyInstaller packaging definition. |
-| `appimage.spec` | Linux onedir payload definition for AppImage builds. |
+| `src/atlas/display/` | Window modes, controller, signals, dialogs. |
+| `src/atlas/backup/` | Discovery, sizing, validation, archiving. |
+| `src/atlas/lib/` | Configuration, themes, permissions, folders. |
+| `configs/` | Browser locations, types, and blacklist. |
+| `main.spec` | Windows PyInstaller packaging definition. |
+| `appimage.spec` | Linux onedir payload definition for AppImage. |
 | `installer/appimage/` | AppImage launcher and desktop entry. |
-| `scripts/build_appimage.sh` | Consent-based AppDir and AppImage build script. |
-| `installer/debian/` | Debian package control, launcher, and desktop metadata. |
-| `scripts/build_deb.sh` | Debian package build script using the Linux onedir payload. |
+| `scripts/build_appimage.sh` | AppDir and AppImage build script. |
+| `installer/flatpak/` | Flatpak manifest and desktop metadata. |
+| `scripts/build_flatpak.sh` | Flatpak package build script. |
+| `installer/Atlas.iss` | Windows Inno Setup installer definition. |
+| `installer/msix/` | Windows Store MSIX manifest and assets. |
+| `scripts/setup_dev.sh` | Linux/macOS developer environment script. |
+| `scripts/setup_dev.bat` | Windows developer environment script. |
 
 ## Testing and Headless Use
 

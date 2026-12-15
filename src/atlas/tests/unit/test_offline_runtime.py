@@ -1,8 +1,10 @@
 """Runtime guard for Atlas's offline-first startup path."""
 
 import socket
+import sys
 from types import SimpleNamespace
 from typing import Any, List, Tuple
+from unittest.mock import patch
 
 import pytest
 
@@ -22,26 +24,29 @@ def test_startup_does_not_attempt_network_access(
     monkeypatch.setattr(socket, "socket", block_network)
     monkeypatch.setattr(socket, "create_connection", block_network)
     monkeypatch.setattr(socket, "getaddrinfo", block_network)
-    monkeypatch.setattr(main.permissions, "is_elevated", lambda: False)
+    from atlas import gui
 
-    original_application = main.QtWidgets.QApplication
+    monkeypatch.setattr(gui.permissions, "is_elevated", lambda: False)
+
+    original_application = gui.QtWidgets.QApplication
 
     def start_and_quit(arguments: Any) -> Any:
         """Create the real application and stop its event loop immediately."""
         application = original_application.instance()
         if application is None:
             application = original_application(arguments)
-        main.QtCore.QTimer.singleShot(0, application.quit)
+        gui.QtCore.QTimer.singleShot(0, application.quit)
         return application
 
     monkeypatch.setattr(
-        main,
+        gui,
         "QtWidgets",
         SimpleNamespace(QApplication=start_and_quit),
     )
 
-    with pytest.raises(SystemExit) as exit_info:
-        main.main()
+    with patch.object(sys, "argv", ["atlas"]):
+        with pytest.raises(SystemExit) as exit_info:
+            main.main()
 
     assert attempts == []
     assert exit_info.value.code == 0

@@ -21,43 +21,21 @@ import logging
 import os
 import sys
 
+from atlas.lib.environment import isolate_frozen_var
+from atlas.lib.system import (
+    is_flatpak,
+    is_kde_session,
+    is_legacy_linux_distro,
+    is_posix_desktop,
+    is_tiling_window_manager,
+)
+
 # =============================================================================
 # LOGGING
 # =============================================================================
 
 LOGGER = logging.getLogger(__name__)
 
-_TILING_WINDOW_MANAGERS = {
-    "amethyst",
-    "awesome",
-    "berry",
-    "bspwm",
-    "cage",
-    "dwl",
-    "dwm",
-    "exwm",
-    "herbstluftwm",
-    "hyprland",
-    "i3",
-    "leftwm",
-    "lspwm",
-    "niri",
-    "notched",
-    "qtile",
-    "ratpoison",
-    "river",
-    "spectrwm",
-    "stumpwm",
-    "sway",
-    "wingo",
-    "worm",
-    "xmonad",
-}
-_LINUX_SESSION_VARIABLES = (
-    "XDG_CURRENT_DESKTOP",
-    "XDG_SESSION_DESKTOP",
-    "DESKTOP_SESSION",
-)
 
 # =============================================================================
 # LINUX ENVIRONMENT CONFIGURATION
@@ -80,7 +58,7 @@ def _configure_frozen_linux_environment() -> None:
     development runs are unaffected.
 
     """
-    if not sys.platform.startswith("linux"):
+    if not is_posix_desktop():
         return
     if not getattr(sys, "frozen", False):
         return
@@ -88,8 +66,20 @@ def _configure_frozen_linux_environment() -> None:
     try:
         os.environ.setdefault("GIO_MODULE_DIR", "")
         os.environ.setdefault("NO_AT_BRIDGE", "1")
+        if not is_flatpak():
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass:
+                isolate_frozen_var("QT_QPA_PLATFORM_PLUGIN_PATH", meipass)
+                isolate_frozen_var("QT_PLUGIN_PATH", meipass)
+            isolate_frozen_var("GTK_MODULES")
+            isolate_frozen_var("GTK3_MODULES")
+            if os.environ.get("DISPLAY"):
+                # Ubuntu 20.04 GTK3 crashes on GNOME 40+ Wayland looking up
+                # the removed xsettings 'antialiasing' key; keep GDK on X11.
+                os.environ.setdefault("GDK_BACKEND", "x11")
         LOGGER.debug(
-            "Frozen Linux: GIO_MODULE_DIR and NO_AT_BRIDGE suppressed."
+            "Frozen Linux: GIO_MODULE_DIR, NO_AT_BRIDGE, and plugin/GTK "
+            "isolation configured."
         )
     except Exception:
         LOGGER.error(
@@ -97,33 +87,56 @@ def _configure_frozen_linux_environment() -> None:
         )
 
 
-def _is_tiling_window_manager() -> bool:
-    """Return whether the current Linux session is a known tiling WM."""
-    if not sys.platform.startswith("linux"):
-        return False
-    if "SWAYSOCK" in os.environ:
-        return True
+def _should_use_xcb_default() -> bool:
+    """Return True when XCB should be selected as the default Qt backend.
 
-    session_name = " ".join(
-        os.environ.get(variable, "").lower()
-        for variable in _LINUX_SESSION_VARIABLES
-    )
-    return any(manager in session_name for manager in _TILING_WINDOW_MANAGERS)
+    Keeps X11/XWayland (``xcb``) for X11-only and headless sessions,
+    PyInstaller-frozen Linux bundles with ``DISPLAY``, non-Linux POSIX
+    systems, tiling window managers, and older Linux distributions where
+    native Qt Wayland theming is inconsistent. Allows native Wayland on
+    non-frozen modern non-tiling Wayland desktops, pure-Wayland sessions
+    without ``DISPLAY``, and inside Flatpak sandboxes.
+    """
+    wayland_display = bool(os.environ.get("WAYLAND_DISPLAY"))
+    x11_display = bool(os.environ.get("DISPLAY"))
+    if not wayland_display:
+        return True
+    if not x11_display or is_flatpak():
+        return False
+    if getattr(sys, "frozen", False):
+        return True
+    if not sys.platform.startswith("linux"):
+        return True
+    return is_tiling_window_manager() or is_legacy_linux_distro()
 
 
 def _configure_linux_environment() -> None:
-    """Use XCB unless the user explicitly selects another Qt backend.
+    """Configure Qt platform and desktop theme defaults on POSIX systems.
 
-    This retains working X11/XWayland support for every desktop, including
-    tiling window managers. ``QT_QPA_PLATFORM`` always takes precedence.
+    Preserves explicit ``QT_QPA_PLATFORM`` and ``QT_QPA_PLATFORMTHEME``
+    overrides. Inside Flatpak KDE sessions, defaults
+    ``QT_QPA_PLATFORMTHEME`` to ``kde`` so the sandbox inherits Plasma
+    colors and widget styles.
     """
-    if not sys.platform.startswith("linux") or os.environ.get(
-        "QT_QPA_PLATFORM"
-    ):
+    if not is_posix_desktop():
         return
 
-    os.environ["QT_QPA_PLATFORM"] = "xcb"
-    LOGGER.debug("QT_QPA_PLATFORM set to 'xcb' for Linux.")
+    if (
+        is_flatpak()
+        and is_kde_session()
+        and not os.environ.get("QT_QPA_PLATFORMTHEME")
+    ):
+        os.environ["QT_QPA_PLATFORMTHEME"] = "kde"
+        LOGGER.debug(
+            "QT_QPA_PLATFORMTHEME set to 'kde' for Flatpak KDE session."
+        )
+
+    if os.environ.get("QT_QPA_PLATFORM"):
+        return
+
+    if _should_use_xcb_default():
+        os.environ["QT_QPA_PLATFORM"] = "xcb"
+        LOGGER.debug("QT_QPA_PLATFORM set to 'xcb' for POSIX session.")
 
 
 _configure_frozen_linux_environment()
@@ -153,3 +166,5 @@ except ImportError:
         ) from error
 
 LOGGER.debug("Qt binding resolved: %s", QT_API)
+
+__all__ = ["QT_API", "QtCore", "QtGui", "QtWidgets"]

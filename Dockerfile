@@ -1,4 +1,5 @@
-FROM python:3.8-slim
+ARG BASE_IMAGE=mcr.microsoft.com/mirror/docker/library/python:3.8-slim
+FROM ${BASE_IMAGE}
 
 # System dependencies for Qt6 / PyQt6 on headless Linux
 RUN apt-get update && apt-get install -y \
@@ -40,4 +41,4 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Headless Qt mode
 ENV QT_QPA_PLATFORM=offscreen
 
-CMD ["pytest", "src/atlas/tests/unit", "-q"]
+CMD ["pytest", "-q"]
