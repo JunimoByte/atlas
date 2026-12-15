@@ -207,8 +207,7 @@ class WindowsThemer:
         if not WindowsChromeManager.supports("win11_style"):
             return False
         try:
-            hints = QtGui.QGuiApplication.styleHints()
-            return bool(hints and hasattr(hints, "setColorScheme"))
+            return QtGui.QGuiApplication.styleHints() is not None
         except Exception:
             LOGGER.error(
                 "Unexpected error checking native Windows support",
@@ -230,7 +229,7 @@ class WindowsThemer:
                 LOGGER.debug("Could not apply windows11 style: %s", error)
 
         hints = QtGui.QGuiApplication.styleHints()
-        if hints and hasattr(hints, "setColorScheme"):
+        if hints is not None:
             hints.setColorScheme(QtCore.Qt.ColorScheme.Unknown)
 
         window.setStyleSheet("")

@@ -70,26 +70,15 @@ def is_junction(path_or_entry: object) -> bool:
         path_or_entry: A path string, Path object, or os.DirEntry.
 
     Returns:
-        bool: True if target is an NTFS directory junction or reparse point.
+        bool: True if target is an NTFS directory junction.
     """
     if os.name != "nt":
         return False
 
-    is_junc = getattr(os.path, "isjunction", None)
-    if is_junc is not None:
-        try:
-            return bool(is_junc(path_or_entry))
-        except (OSError, ValueError):
-            return False
-
     try:
-        if hasattr(path_or_entry, "stat"):
-            st = path_or_entry.stat(follow_symlinks=False)
-        else:
-            st = os.lstat(str(path_or_entry))
-        tag = getattr(st, "st_reparse_tag", 0)
-        attrs = getattr(st, "st_file_attributes", 0)
-        return bool(tag == 0xA0000003 or (attrs & 0x400))
+        return bool(
+            os.path.isjunction(path_or_entry)  # type: ignore[arg-type]
+        )
     except (OSError, ValueError):
         return False
 

@@ -55,19 +55,11 @@ def test_is_junction_non_windows() -> None:
 
 
 def test_is_junction_windows_detection() -> None:
-    """Verify is_junction identifies reparse points on Windows."""
-    from unittest.mock import MagicMock
-
-    mock_stat = MagicMock()
-    mock_stat.st_reparse_tag = 0xA0000003
-    mock_stat.st_file_attributes = 1024
-
+    """Verify is_junction delegates to os.path.isjunction on Windows."""
     with patch("os.name", "nt"):
-        with patch("os.path.isjunction", return_value=True, create=True):
+        with patch("os.path.isjunction", return_value=True):
             assert system.is_junction("C:\\dummy\\junction") is True
-
-    with patch("os.name", "nt"), patch.object(
-        system.os.path, "isjunction", None, create=True
-    ):
-        with patch("os.lstat", return_value=mock_stat):
-            assert system.is_junction("C:\\dummy\\junction") is True
+        with patch("os.path.isjunction", return_value=False):
+            assert system.is_junction("C:\\dummy\\dir") is False
+        with patch("os.path.isjunction", side_effect=OSError("access denied")):
+            assert system.is_junction("C:\\dummy\\locked") is False

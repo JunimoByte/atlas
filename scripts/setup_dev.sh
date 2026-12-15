@@ -94,9 +94,9 @@ run_privileged() {
 }
 
 # -----------------------------------------------------------------------------
-# LINUX — XCB / XWAYLAND RUNTIME LIBRARIES
-# Required for the Qt XCB platform plugin used by PyInstaller builds.
-# Skipped automatically on macOS and BSD.
+# LINUX — OPTIONAL XCB / XWAYLAND RUNTIME LIBRARIES
+# Needed only if running under X11 or explicitly setting QT_QPA_PLATFORM=xcb.
+# Wayland dev sessions work without them; skipped on macOS and BSD.
 # -----------------------------------------------------------------------------
 
 _XCB_LIBS=(
@@ -173,21 +173,23 @@ setup_linux_xcb() {
     fi
 
     echo ""
-    echo "Atlas requires XCB/XWayland runtime libraries for reliable Qt startup."
-    printf "Install them now? [Y/n] "
+    echo "Note: Some XCB/XWayland libraries are missing (only needed if running"
+    echo "      under X11; Wayland dev sessions work without them):"
+    _print_missing_xcb
+    printf "Install them now? [y/N] "
     local response
     read -r response
-    case "${response:-Y}" in
-        Y|y|YES|yes|Yes) _install_xcb_libraries ;;
-        *) echo "Setup stopped: XCB libraries declined."; return 1 ;;
+    case "${response:-N}" in
+        Y|y|YES|yes|Yes)
+            _install_xcb_libraries || echo "WARNING: XCB install skipped."
+            if _has_xcb_libraries; then
+                echo "XCB/XWayland libraries installed."
+            fi
+            ;;
+        *)
+            echo "Skipping XCB libraries (Wayland mode remains available)."
+            ;;
     esac
-
-    if ! _has_xcb_libraries; then
-        echo "ERROR: XCB library installation incomplete."
-        _print_missing_xcb
-        return 1
-    fi
-    echo "XCB/XWayland libraries installed."
 }
 
 # -----------------------------------------------------------------------------

@@ -52,12 +52,9 @@ def run_gui(args: argparse.Namespace = None) -> int:
 
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("atlas")
-    if hasattr(app, "setDesktopFileName"):
-        flatpak_id = os.environ.get("FLATPAK_ID")
-        desktop_name = (
-            f"{flatpak_id}.desktop" if flatpak_id else "atlas.desktop"
-        )
-        app.setDesktopFileName(desktop_name)
+    flatpak_id = os.environ.get("FLATPAK_ID")
+    desktop_name = f"{flatpak_id}.desktop" if flatpak_id else "atlas.desktop"
+    app.setDesktopFileName(desktop_name)
     themes.icon(app)
     win = window.Window()
     themes.initialize(win)

@@ -83,10 +83,10 @@ class ThemeDetector:
 
     @staticmethod
     def _query_qt_hints() -> str:
-        """Detect theme via Qt 6.5+ QStyleHints.colorScheme()."""
+        """Detect theme via Qt 6.8+ QStyleHints.colorScheme()."""
         try:
             hints = QtGui.QGuiApplication.styleHints()
-            if not hasattr(hints, "colorScheme"):
+            if hints is None:
                 return "Unknown"
             scheme = hints.colorScheme()
             if scheme == QtCore.Qt.ColorScheme.Dark:
@@ -221,7 +221,7 @@ class ImageManager:
 
 
 # =============================================================================
-# PUBLIC FACADE (Backwards Compatibility)
+# PUBLIC FACADE
 # =============================================================================
 
 
@@ -240,7 +240,7 @@ def initialize(window) -> None:
 
     try:
         hints = QtGui.QGuiApplication.styleHints()
-        if hints and hasattr(hints, "colorSchemeChanged"):
+        if hints is not None:
 
             def _safe_apply():
                 try:

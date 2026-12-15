@@ -62,9 +62,9 @@ class UiDialog:
     def setup_ui(self, main_dialog: QtWidgets.QDialog) -> None:
         """Initialize and arrange all UI components for the main dialog.
 
-        Sets up the backdrop, layout, labels, progress bar, and buttons.
-        The window is fixed at _WINDOW_MIN_SIZE and cannot be resized
-        or maximized.
+        Sets up the backdrop, centered container, layout, labels, progress bar,
+        and buttons. Uses a fixed-size dialog on Windows/macOS and a standard
+        resizable Window on POSIX desktops.
 
         Args:
             main_dialog: The parent widget to attach all components to.
