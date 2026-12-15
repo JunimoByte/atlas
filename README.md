@@ -31,8 +31,14 @@ never writing to any browser directory.
 - **Headless & Automation Ready:** Full graphical interface and headless
   CLI mode (`--cli`) with cron-safe logging.
 - **Cross-Platform:** Native support for Windows (10 and 11), Linux
-  (Ubuntu 24.04+ / glibc 2.39+), and BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD,
-  DragonFly BSD).
+  (Flatpak, or Ubuntu 24.04+ from source), and BSD (FreeBSD, GhostBSD, OpenBSD,
+  NetBSD, DragonFly BSD).
+
+## Screenshots
+
+| KDE Plasma | GNOME | XFCE |
+| :---: | :---: | :---: |
+| ![Atlas on KDE Plasma](docs/screenshots/kde-home.png) | ![Atlas backup in progress on GNOME](docs/screenshots/gnome-progress.png) | ![Atlas completed screen on XFCE](docs/screenshots/xfce-completed.png) |
 
 ## Privacy & Offline Guarantee
 
