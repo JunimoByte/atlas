@@ -8,14 +8,7 @@ import platform
 import sys
 from typing import Dict, Optional, Set, Tuple
 
-POSIX_PLATFORMS: Tuple[str, ...] = (
-    "linux",
-    "freebsd",
-    "openbsd",
-    "netbsd",
-    "dragonfly",
-    "sunos",
-)
+POSIX_PLATFORMS: Tuple[str, ...] = ("linux",)
 
 _TILING_WINDOW_MANAGERS: Set[str] = {
     "amethyst",
@@ -70,26 +63,16 @@ _LEGACY_UBUNTU_CODENAMES: Set[str] = {"bionic", "focal", "jammy"}
 def normalize_os_key(os_name: str) -> str:
     """Normalize a raw OS string into a stable configuration key.
 
-    Maps BSD variants to 'BSD' and Darwin to 'Macos'.
+    Maps Darwin variants to 'Macos'.
 
     Args:
         os_name: Raw OS string (e.g., from platform.system()).
 
     Returns:
-        str: Normalized OS key (e.g. 'Windows', 'Linux', 'Macos', 'BSD').
+        str: Normalized OS key (e.g. 'Windows', 'Linux', 'Macos').
 
     """
     sys_name = os_name.strip().lower()
-
-    if (
-        sys_name == "bsd"
-        or sys_name.endswith("bsd")
-        or sys_name == "dragonfly"
-    ):
-        return "BSD"
-
-    if sys_name in ("sunos", "solaris", "illumos"):
-        return "SOLARIS"
 
     if sys_name in ("darwin", "macos", "mac"):
         return "Macos"
@@ -138,7 +121,7 @@ def is_junction(path_or_entry: object) -> bool:
 
 
 def is_posix_desktop() -> bool:
-    """Return True on Linux, BSD, or Solaris-compatible platforms."""
+    """Return True on Linux desktop platforms."""
     return sys.platform.startswith(POSIX_PLATFORMS)
 
 

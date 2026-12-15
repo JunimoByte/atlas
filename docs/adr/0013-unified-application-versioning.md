@@ -14,7 +14,7 @@ Prior to this decision, application version strings were hardcoded across multip
 - `src/atlas/ui/interface.py` (HTML title label)
 - `installer/Atlas.iss` (Inno Setup `#define MyAppVersion`)
 - `src/atlas/tests/unit/test_args.py` and `test_main.py` (hardcoded assertion checks)
-- Packaging metadata files across Linux and BSD distributions
+- Packaging metadata files across Linux and Windows distributions
 
 This scattered state made cutting new releases error-prone:
 1. Bumping the version required hunting down and editing several separate files.
@@ -35,7 +35,6 @@ We establish `pyproject.toml` as the **Single Source of Truth** for the applicat
 
 ### 3. Packaging & Installers
 - **Windows Inno Setup (`installer/Atlas.iss`)**: Uses the Inno Setup Preprocessor (ISPP) function `ExecAndGetFirstLine` to execute `atlas.args.VERSION` at compile-time, inheriting the version directly from `pyproject.toml`.
-- **FreeBSD Package (`scripts/build_pkg.sh`)**: Dynamically reads `pyproject.toml` and writes the FreeBSD `+MANIFEST` at build time.
 - **Flatpak & AppImage**: Build directly from the project directory and AppDir payload, automatically bundling `pyproject.toml`.
 
 ### 4. Test Suite Decoupling
@@ -62,5 +61,5 @@ When releasing a new version (`1.3`, `1.4`, etc.), developers only need to perfo
 ## Consequences
 
 - **Single Edit**: Releasing a new version requires updating only `pyproject.toml` in code.
-- **Consistency**: GUI, CLI (`--version`), installers (Windows `.exe`, FreeBSD `.pkg`, Flatpak, AppImage), and tests stay in lockstep automatically.
+- **Consistency**: GUI, CLI (`--version`), installers (Windows `.exe`, Flatpak, AppImage), and tests stay in lockstep automatically.
 - **Zero Test Churn**: Version bumps no longer cause brittle test failures in CI.

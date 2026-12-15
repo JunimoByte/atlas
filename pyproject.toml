@@ -20,8 +20,6 @@ dependencies = [
     "PyQt6>=6.0,<6.7.1; python_version >= '3.9' and platform_system == 'Darwin'",
     # Keep Qt 6.7 for the project's broad glibc 2.31 compatibility baseline.
     "PyQt6>=6.0,<6.8; python_version >= '3.9' and platform_system == 'Linux'",
-    # BSD and Solaris obtain PyQt from their native package managers. Omitting
-    # a PyPI requirement prevents pip from attempting an unsupported build.
 ]
 
 classifiers = [
@@ -43,12 +41,12 @@ gui = [
 # Linting and test tools. The runtime Qt binding is declared above.
 dev = [
     "pytest>=7.0",
-    "pytest-qt>=4.0; platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly'",
+    "pytest-qt>=4.0",
     "black>=23.0.0",
     "flake8>=5.0.0,<7.0.0; python_version < '3.9'",
     "flake8>=7.0.0; python_version >= '3.9'",
-    "ruff>=0.1.0,<0.5.0; python_version < '3.9' and platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
-    "ruff>=0.5.0; python_version >= '3.9' and platform_system != 'FreeBSD' and platform_system != 'OpenBSD' and platform_system != 'NetBSD' and platform_system != 'DragonFly' and platform_system != 'SunOS' and platform_system != 'Solaris'",
+    "ruff>=0.1.0,<0.5.0; python_version < '3.9'",
+    "ruff>=0.5.0; python_version >= '3.9'",
 ]
 
 [project.scripts]

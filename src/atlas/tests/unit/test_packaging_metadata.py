@@ -95,22 +95,6 @@ def test_runtime_markers_handle_non_pep440_kernel_releases() -> None:
     assert linux_py39 == {"PyQt6"}
 
 
-def test_bsd_and_solaris_have_no_pypi_qt_runtime_requirement() -> None:
-    """BSD and Solaris use native Qt packages instead of PyPI wheels."""
-    requirements = _runtime_requirements()
-
-    for platform_system in ("FreeBSD", "SunOS"):
-        active = {
-            requirement.name
-            for requirement in requirements
-            if requirement.marker
-            and requirement.marker.evaluate(
-                _environment(platform_system, "3.9")
-            )
-        }
-        assert active == set()
-
-
 def _load_pyinstaller_common():
     """Import scripts/pyinstaller_common.py without modifying sys.path."""
     repo_root = PYPROJECT_PATH.parent
@@ -141,6 +125,40 @@ def test_pyinstaller_specs_parse_and_build_config() -> None:
     assert ("configs/*", "configs") in config["datas"]
     assert "socket" in config["excludes"]
     assert config["hiddenimports"]
+
+
+def test_prune_unused_qt_binaries_strips_qt5_qwebgl_chain() -> None:
+    """Prune Qt5 WebGL/network binaries pulled in by hook-PyQt5.QtGui."""
+    common = _load_pyinstaller_common()
+    analysis = SimpleNamespace(
+        binaries=[
+            ("PyQt5\\Qt5\\bin\\Qt5Core.dll", "Qt5Core.dll", "BINARY"),
+            ("PyQt5\\Qt5\\bin\\Qt5Widgets.dll", "Qt5Widgets.dll", "BINARY"),
+            ("PyQt5\\Qt5\\bin\\Qt5Network.dll", "Qt5Network.dll", "BINARY"),
+            (
+                "PyQt5\\Qt5\\bin\\Qt5WebSockets.dll",
+                "Qt5WebSockets.dll",
+                "BINARY",
+            ),
+            (
+                "PyQt5\\Qt5\\plugins\\platforms\\qwebgl.dll",
+                "qwebgl.dll",
+                "BINARY",
+            ),
+            (
+                "PyQt5\\Qt5\\plugins\\platforms\\qwindows.dll",
+                "qwindows.dll",
+                "BINARY",
+            ),
+        ]
+    )
+    common.prune_unused_qt_binaries(analysis, "PyQt5")
+    remaining = [name for name, _, _ in analysis.binaries]
+    assert remaining == [
+        "PyQt5\\Qt5\\bin\\Qt5Core.dll",
+        "PyQt5\\Qt5\\bin\\Qt5Widgets.dll",
+        "PyQt5\\Qt5\\plugins\\platforms\\qwindows.dll",
+    ]
 
 
 def test_enforce_offline_payload_blocks_network_modules() -> None:

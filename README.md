@@ -31,7 +31,7 @@ never writing to any browser directory.
 - **Headless & Automation Ready:** Full graphical interface and headless
   CLI mode (`--cli`) with cron-safe logging.
 - **Cross-Platform:** Native support for Windows (7 through 11), Linux
-  (glibc 2.31+), and BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD).
+  (glibc 2.31+), and macOS.
 
 ## Privacy & Offline Guarantee
 
@@ -61,12 +61,8 @@ Download native executables and packages from [Releases](https://github.com/Juni
 - **Windows:** Standalone portable `.exe`, Inno Setup installer, or MSIX
   package
 - **Linux:** Standalone `.AppImage` or Flatpak (`.flatpak`) bundle
-- **FreeBSD:** Portable release bundle (`.tar` with installer) or native `.pkg`
 
 ### Install with pip
-
-On BSD and Solaris, install PyQt from the native package manager before this
-step. PyPI does not provide portable PyQt wheels for those systems.
 
 ```bash
 pip install .
@@ -94,7 +90,7 @@ atlas --cli --json             # Machine-readable JSON output
 
 ### Setup Environment
 
-- **Linux / macOS / BSD** (`bash` or `zsh`):
+- **Linux / macOS** (`bash` or `zsh`):
   ```bash
   source scripts/setup_dev.sh
   ```
@@ -119,7 +115,6 @@ QT_QPA_PLATFORM=offscreen pytest
 | **Windows** | `scripts\build_windows.bat` | `dist/*-Portable.exe` & installer |
 | **Linux AppImage** | `bash scripts/build_appimage.sh` | `dist/*.AppImage` |
 | **Linux Flatpak** | `bash scripts/build_flatpak.sh` | `dist/*.flatpak` |
-| **FreeBSD** | `bash scripts/build_pkg.sh` | `dist/*.pkg` |
 
 *For advanced packaging options and platform notes, see the [docs](docs/).*
 

@@ -8,7 +8,7 @@
   <description>
     <p>
       Atlas is an offline desktop utility that backs up browser
-      profiles into ZIP archives across Linux, Windows, and BSD.
+      profiles into ZIP archives across Linux, Windows, and macOS.
     </p>
   </description>
   <launchable type="desktop-id">

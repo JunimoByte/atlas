@@ -83,6 +83,37 @@ def _expand_path_by_type(
     return expanded
 
 
+# Windows NTFS junction/reparse, sharing-violation, or unready-drive errors
+# that mean a candidate path is unavailable rather than a hardware I/O error.
+_UNAVAILABLE_WINERRORS = frozenset(
+    {
+        21,    # ERROR_NOT_READY
+        32,    # ERROR_SHARING_VIOLATION
+        50,    # ERROR_NOT_SUPPORTED
+        123,   # ERROR_INVALID_NAME
+        448,   # ERROR_UNTRUSTED_MOUNT_POINT
+        1920,  # ERROR_CANT_ACCESS_FILE
+        1921,  # ERROR_CANT_RESOLVE_FILENAME
+        4390,  # ERROR_NOT_A_REPARSE_POINT
+        4391,  # ERROR_REPARSE_ATTRIBUTE_CONFLICT
+        4392,  # ERROR_INVALID_REPARSE_DATA
+        4393,  # ERROR_REPARSE_TAG_INVALID
+    }
+)
+
+
+def _is_unavailable_path_error(error: OSError) -> bool:
+    """Return True when *error* means a path is absent or inaccessible."""
+    if isinstance(
+        error, (FileNotFoundError, NotADirectoryError, PermissionError)
+    ):
+        return True
+    return (
+        os.name == "nt"
+        and getattr(error, "winerror", None) in _UNAVAILABLE_WINERRORS
+    )
+
+
 def _path_exists(path: Path) -> bool:
     """Return whether ``path`` exists while handling expected live changes.
 
@@ -95,10 +126,10 @@ def _path_exists(path: Path) -> bool:
     try:
         os.stat(path)
         return True
-    except (FileNotFoundError, NotADirectoryError, PermissionError) as error:
-        LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
-        return False
     except OSError as error:
+        if _is_unavailable_path_error(error):
+            LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
+            return False
         raise ProfileScanError(
             f"Could not inspect profile path {path}: {error}"
         ) from error
@@ -108,10 +139,10 @@ def _is_directory(path: Path) -> bool:
     """Check whether ``path`` is a directory while preserving I/O errors."""
     try:
         return stat.S_ISDIR(os.stat(path).st_mode)
-    except (FileNotFoundError, NotADirectoryError, PermissionError) as error:
-        LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
-        return False
     except OSError as error:
+        if _is_unavailable_path_error(error):
+            LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
+            return False
         _raise_profile_scan_error(path, error)
         return False
 
@@ -139,18 +170,14 @@ def _validate_profile_path(
         try:
             with os.scandir(resolved_base):
                 pass
-        except (
-            FileNotFoundError,
-            NotADirectoryError,
-            PermissionError,
-        ) as error:
-            LOGGER.debug(
-                "Profile path is unavailable: %s (%s)",
-                resolved_base,
-                error,
-            )
-            return None
         except OSError as error:
+            if _is_unavailable_path_error(error):
+                LOGGER.debug(
+                    "Profile path is unavailable: %s (%s)",
+                    resolved_base,
+                    error,
+                )
+                return None
             _raise_profile_scan_error(resolved_base, error)
 
         if signature and isinstance(signature, (str, list)):
@@ -164,10 +191,10 @@ def _validate_profile_path(
 
         return str(resolved_base)
 
-    except (FileNotFoundError, NotADirectoryError, PermissionError) as error:
-        LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
-        return None
     except OSError as error:
+        if _is_unavailable_path_error(error):
+            LOGGER.debug("Profile path is unavailable: %s (%s)", path, error)
+            return None
         _raise_profile_scan_error(path, error)
         return None
 
@@ -190,14 +217,12 @@ def _expand_wildcard(base: Path, rel_path: Path) -> List[Path]:
             for entry in base.iterdir():
                 if fnmatch.fnmatch(entry.name, first) and _is_directory(entry):
                     matches.extend(_expand_wildcard(entry, Path(*rest)))
-        except (
-            FileNotFoundError,
-            NotADirectoryError,
-            PermissionError,
-        ) as error:
-            LOGGER.debug("Profile path is unavailable: %s (%s)", base, error)
-            return []
         except OSError as error:
+            if _is_unavailable_path_error(error):
+                LOGGER.debug(
+                    "Profile path is unavailable: %s (%s)", base, error
+                )
+                return []
             _raise_profile_scan_error(base, error)
     else:
         # No wildcard, just join

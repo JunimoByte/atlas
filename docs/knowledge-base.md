@@ -9,14 +9,12 @@ user-controlled output location.
 
 ## Supported Environments
 
-Atlas is intended to run across Windows (NT), Linux, BSD, and Solaris kernels
-(Windows 7 or later, Linux with glibc 2.31+, FreeBSD/GhostBSD, OpenBSD, NetBSD,
-DragonFly BSD, and Solaris 11 / SunOS / Illumos). The supported runtime is
+Atlas is intended to run across Windows (NT), Linux (glibc 2.31+), and macOS
+(Windows 7 or later, Linux with glibc 2.31+). The supported runtime is
 Python 3.8 or newer. Qt is supplied by PyQt6 when available, with PyQt5
 selected as a fallback. Ubuntu 20.04 LTS is the recommended Linux build
 baseline because it provides a broad compatibility foundation for newer
-Linux desktop systems. For BSD systems, compiling on FreeBSD 13+ or GhostBSD 22+
-is recommended.
+Linux desktop systems.
 
 Linux configuration is performed before the Qt binding is imported. Atlas uses
 XWayland/XCB for stable decorations and window flags, including on tiling
@@ -134,12 +132,10 @@ come from `configs/types.json`. `lib.browsers.verify_entries` validates and
 caches the browser list during startup, while `backup.profile` loads and caches
 the path types. Both expose their results transparently.
 
-OS keys in these configuration files (`Windows`, `Linux`, `Macos`, `BSD`,
-`SOLARIS`) are agnostic. They are mapped dynamically via
+OS keys in these configuration files (`Windows`, `Linux`, `Macos`) are
+agnostic. They are mapped dynamically via
 `lib.system.normalize_os_key` to match the current platform
-(`platform.system()`), ensuring variants like GhostBSD, OpenBSD, or
-DragonFly BSD resolve correctly to `BSD`, and SunOS or Illumos resolve
-to `SOLARIS`.
+(`platform.system()`).
 
 For each configured browser, `Pipeline.scan_profiles` resolves candidate
 locations for the current operating system and verifies profile signatures.
@@ -168,7 +164,7 @@ Downloads resolution is platform specific:
 
 - Windows: known-folder API, registry, user Downloads directory, then an
   executable-adjacent fallback.
-- Linux/BSD: XDG user directory configuration, `XDG_DOWNLOAD_DIR`, user
+- Linux: XDG user directory configuration, `XDG_DOWNLOAD_DIR`, user
   Downloads directory, then an executable-adjacent fallback.
 - macOS: user Downloads directory.
 
@@ -204,14 +200,6 @@ offline-first runtime.
 `scripts/build_flatpak.sh` packages the application as a sandboxed Flatpak
 using the manifest and metadata in `installer/flatpak/`
 (`io.github.junimobyte.Atlas.yml`).
-
-`scripts/build_pkg.sh` packages the compiled payload into a native FreeBSD
-`.pkg` archive for system-wide installation via `pkg add`, registering XDG
-desktop entries and icons under `/usr/local/`. For systems without root
-access or spanning different major FreeBSD ABI releases,
-`scripts/install_bsd.sh` provides an automated standalone installer that
-verifies runtime compatibility (such as `compat13x`) and stages the
-application locally.
 
 Both PyInstaller specs enforce the offline packaging policy for PyQt5 and
 PyQt6 equally. They explicitly exclude Qt networking, web-engine, WebSocket,
@@ -262,11 +250,9 @@ separately.
 | `scripts/build_appimage.sh` | AppDir and AppImage build script. |
 | `installer/flatpak/` | Flatpak manifest and desktop metadata. |
 | `scripts/build_flatpak.sh` | Flatpak package build script. |
-| `scripts/build_pkg.sh` | Native FreeBSD `.pkg` package build script. |
-| `scripts/install_bsd.sh` | FreeBSD/GhostBSD portable runner/installer. |
 | `installer/Atlas.iss` | Windows Inno Setup installer definition. |
 | `installer/msix/` | Windows Store MSIX manifest and assets. |
-| `scripts/setup_dev.sh` | Linux/macOS/BSD developer environment script. |
+| `scripts/setup_dev.sh` | Linux/macOS developer environment script. |
 | `scripts/setup_dev.bat` | Windows developer environment script. |
 
 ## Testing and Headless Use

@@ -10,7 +10,7 @@ Accepted (Revised 2026-12-04 — Sunset Planned: 2029–2030 Major Release)
 
 Atlas targets a broad Linux and POSIX compatibility matrix, including older
 Ubuntu releases (notably the Ubuntu 20.04/22.04 baselines), AppImage/Flatpak
-bundles, BSDs, Solaris, and tiling window managers. Allowing Qt (`PyQt5` and
+bundles, and tiling window managers. Allowing Qt (`PyQt5` and
 `PyQt6`) to auto-select the native `wayland` QPA plugin unconditionally on older
 distributions causes inconsistent GTK/desktop theming and window decoration
 glitches, while tiling window managers benefit from consistent X11/XWayland
@@ -48,9 +48,8 @@ Select `"xcb"` selectively in `_configure_linux_environment()` inside
    `"xcb"` (and `GDK_BACKEND` to `"x11"` in frozen non-Flatpak Linux builds when
    `DISPLAY` is set, preventing Ubuntu 20.04 GTK3 `gdkscreen-wayland` schema
    aborts on GNOME 40+) on X11-only and headless sessions (neither display set),
-   PyInstaller-frozen Linux binaries with `DISPLAY`, non-Linux POSIX systems
-   (BSD/Solaris with XWayland), tiling window managers (when `DISPLAY` is
-   present), and older Linux releases (`ubuntu < 24`, `pop < 24`,
+   PyInstaller-frozen Linux binaries with `DISPLAY`, tiling window managers
+   (when `DISPLAY` is present), and older Linux releases (`ubuntu < 24`, `pop < 24`,
    `linuxmint < 22`, `debian < 13`, `fedora < 40`, `rhel`/`centos`/`rocky`/
    `almalinux < 10`, `opensuse-leap < 16`, or `bionic`/`focal`/`jammy`
    `UBUNTU_CODENAME` derivatives).
@@ -64,13 +63,11 @@ Select `"xcb"` selectively in `_configure_linux_environment()` inside
 ## Consequences
 
 - **Positive:** Preserves X11/XWayland theming and tiling WM consistency on
-  older distributions and BSDs, while fixing Flatpak startup and enabling native
+  older distributions, while fixing Flatpak startup and enabling native
   Wayland + KDE Breeze inheritance on modern Wayland systems.
 - **Negative / Accepted Trade-Off:** Version-based legacy detection assumes
   distros follow standard `/etc/os-release` keys (`ID`, `VERSION_ID`, or
   `UBUNTU_CODENAME`); uncommon legacy derivatives still have the
   `QT_QPA_PLATFORM=xcb` override.
-- **Maintenance:** Automated unit tests in
-  [`test_bsd_compatibility.py`](../../src/atlas/tests/unit/test_bsd_compatibility.py)
-  cover BSD, X11, pure-Wayland, Flatpak KDE, tiling WM, legacy Ubuntu, and
-  modern Wayland behavior.
+- **Maintenance:** Automated unit tests cover X11, pure-Wayland, Flatpak KDE,
+  tiling WM, legacy Ubuntu, and modern Wayland behavior.

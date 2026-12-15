@@ -24,12 +24,9 @@ begin.
 
 ## Platform and Kernel Compatibility
 
-Atlas supports Windows (NT), Linux (glibc 2.31+), BSD, and Solaris kernels.
-Ubuntu 20.04 LTS is the recommended Linux build baseline because its older
-userspace maximizes compatibility with newer Linux desktop systems. For BSD
-systems, compiling on FreeBSD 13+ or GhostBSD 22+ is recommended, with path
-mappings and testing covering OpenBSD, NetBSD, and DragonFly BSD. Solaris 11 /
-SunOS / Illumos profiles are supported natively and verified via CI.
+Atlas supports Windows (NT), Linux (glibc 2.31+), and macOS. Ubuntu 20.04 LTS
+is the recommended Linux build baseline because its older userspace maximizes
+compatibility with newer Linux desktop systems.
 
 `compatibility/qt.py` uses the XWayland/XCB backend on Linux for stable
 decorations and window flags, including on tiling window managers. Users may
@@ -52,10 +49,6 @@ Packaging pipelines produce standalone, platform-tailored releases:
 - **Flatpak (`scripts/build_flatpak.sh`)**: Packages sandboxed builds using
   the application manifest and metadata in `installer/flatpak/`
   (`io.github.junimobyte.Atlas.yml`).
-- **FreeBSD Package & Runner** (`scripts/build_pkg.sh`,
-  `scripts/install_bsd.sh`): Builds native `.pkg` archives registered to
-  `/usr/local/`, and provides an automated standalone installer for
-  cross-version compatibility on GhostBSD and FreeBSD.
 - **Windows Packaging (`main.spec`, Inno Setup, MSIX)**: Compiles standalone
   portable executables via `main.spec`, traditional installers via
   `installer/Atlas.iss`, and Windows Store MSIX packages via `installer/msix/`.
@@ -273,9 +266,9 @@ Core utilities for application state, configuration, and OS integration.
 #### `lib/system.py`
 Centralized system identification and OS string normalization.
 
-- **`normalize_os_key(os_name)`** — Maps raw OS strings (e.g. BSD variants
-  like 'freebsd', 'openbsd') to stable configuration keys (e.g. `'BSD'`,
-  `'Macos'`).
+- **`normalize_os_key(os_name)`** — Maps raw OS strings (e.g. `'darwin'`
+  -> `'Macos'`, `'win32'` -> `'Windows'`, `'linux'` -> `'Linux'`) to stable
+  configuration keys.
 - **`get_os_key()`** — Convenience function returning the normalized key
   for the current system.
 
@@ -323,7 +316,7 @@ Cross-platform user directory resolution.
 
 - **`get_downloads_dir()`** — Resolves the current user's Downloads directory.
   Uses `SHGetKnownFolderPath` and registry lookup on Windows; `xdg-user-dirs`
-  and ENV vars on Linux/BSD. Creates the directory if missing, and falls
+  and ENV vars on Linux. Creates the directory if missing, and falls
   back to an executable-adjacent `output/` folder as a guaranteed last resort.
 
 #### `lib/integration.py`

@@ -28,7 +28,6 @@ when adding a required configuration file.
 | Python 3.9+ on Windows | PyQt6 |
 | Python 3.9+ on Linux | PyQt6 below 6.8 for the glibc 2.31 baseline |
 | Python 3.9+ on macOS | PyQt6 below 6.7.1 for legacy macOS compatibility |
-| BSD and Solaris / Illumos | Native PyQt package, exposed with a `--system-site-packages` virtual environment |
 
 `pyproject.toml` must not compare `platform_release` with a version operator.
 PEP 508 evaluates marker terms on hosts where the platform does not match, and

@@ -543,29 +543,6 @@
                 ]
             }
         ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "BraveSoftware/Brave-Browser",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "BraveSoftware/Brave-Browser-Beta",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "BraveSoftware/Brave-Browser-Nightly",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -601,15 +578,6 @@
             }
         ],
         "Linux": [
-            {
-                "Type": "HOME",
-                "Path": "BraveSoftware/Brave-Origin",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
-        "BSD": [
             {
                 "Type": "HOME",
                 "Path": "BraveSoftware/Brave-Origin",
@@ -826,15 +794,6 @@
             {
                 "Type": "SNAP",
                 "Path": "chromium/current/.config/chromium",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "chromium",
                 "Signature": [
                     "Local State"
                 ]
@@ -1216,15 +1175,6 @@
                     "cookies"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "elinks",
-                "Signature": [
-                    "cookies"
-                ]
-            }
         ]
     },
     "Elza Browser": {
@@ -1291,15 +1241,6 @@
                     "ephy-history.db"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".local/share/epiphany",
-                "Signature": [
-                    "ephy-history.db"
-                ]
-            }
         ]
     },
     "FAB": {
@@ -1341,15 +1282,6 @@
             {
                 "Type": "SNAP",
                 "Path": "falkon/current/.config/falkon/profiles",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".config/falkon/profiles",
                 "Signature": [
                     "profiles.ini"
                 ]
@@ -1481,38 +1413,6 @@
             {
                 "Type": "SNAP",
                 "Path": "firefox/common/.mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "SOLARIS": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/firefox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "mozilla/firefox",
                 "Signature": [
                     "profiles.ini"
                 ]
@@ -1831,29 +1731,6 @@
             {
                 "Type": "FLATPAK",
                 "Path": "com.google.ChromeDev/config/google-chrome-unstable",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "google-chrome",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "google-chrome-beta",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "google-chrome-unstable",
                 "Signature": [
                     "Local State"
                 ]
@@ -2226,13 +2103,6 @@
                 "Path": "Ladybird/Profiles",
                 "Signature": false
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "Ladybird/Profiles",
-                "Signature": false
-            }
         ]
     },
     "Lagrange": {
@@ -2309,15 +2179,6 @@
                 ]
             }
         ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "librewolf/librewolf",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -2349,22 +2210,6 @@
                     "bookmarks.html"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".links",
-                "Signature": [
-                    "bookmarks.html"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": ".links2",
-                "Signature": [
-                    "bookmarks.html"
-                ]
-            }
         ]
     },
     "LobbyBrowser": {
@@ -2391,15 +2236,6 @@
     },
     "Luakit": {
         "Linux": [
-            {
-                "Type": "HOME",
-                "Path": ".local/share/luakit",
-                "Signature": [
-                    "cookies.db"
-                ]
-            }
-        ],
-        "BSD": [
             {
                 "Type": "HOME",
                 "Path": ".local/share/luakit",
@@ -2665,15 +2501,6 @@
                 ]
             }
         ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "microsoft-edge",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -2731,15 +2558,6 @@
                 "Path": "org.midori_browser.Midori/config/midori",
                 "Signature": [
                     "config"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "midori",
-                "Signature": [
-                    "history.db"
                 ]
             }
         ]
@@ -2955,13 +2773,6 @@
                 "Path": "org.netsurf_browser.NetSurf/config/netsurf",
                 "Signature": false
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "netsurf",
-                "Signature": false
-            }
         ]
     },
     "Ninetails": {
@@ -3160,29 +2971,6 @@
                 ]
             }
         ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "opera",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "opera-beta",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "opera-developer",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -3328,15 +3116,6 @@
                     "otter.conf"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "otter",
-                "Signature": [
-                    "otter.conf"
-                ]
-            }
         ]
     },
     "Pale Moon": {
@@ -3348,15 +3127,6 @@
             }
         ],
         "Linux": [
-            {
-                "Type": "HOME",
-                "Path": ".moonchild productions/pale moon",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
             {
                 "Type": "HOME",
                 "Path": ".moonchild productions/pale moon",
@@ -3549,13 +3319,6 @@
                 "Path": "org.qutebrowser.qutebrowser",
                 "Signature": false
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "qutebrowser",
-                "Signature": false
-            }
         ]
     },
     "R3dfox": {
@@ -3667,24 +3430,6 @@
             }
         ],
         "Linux": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/seamonkey",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".mozilla/seamonkey",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "SOLARIS": [
             {
                 "Type": "HOME",
                 "Path": ".mozilla/seamonkey",
@@ -3980,15 +3725,6 @@
                     "cookies.txt"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".surf",
-                "Signature": [
-                    "cookies.txt"
-                ]
-            }
         ]
     },
     "Sushi Browser": {
@@ -4255,15 +3991,6 @@
                     "Local State"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "ungoogled-chromium",
-                "Signature": [
-                    "Local State"
-                ]
-            }
         ]
     },
     "UR Browser": {
@@ -4344,15 +4071,6 @@
                     "cookies.db"
                 ]
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".local/share/vimb",
-                "Signature": [
-                    "cookies.db"
-                ]
-            }
         ]
     },
     "Vitamin": {
@@ -4413,22 +4131,6 @@
                 ]
             }
         ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "vivaldi",
-                "Signature": [
-                    "Local State"
-                ]
-            },
-            {
-                "Type": "HOME",
-                "Path": "vivaldi-snapshot",
-                "Signature": [
-                    "Local State"
-                ]
-            }
-        ],
         "Macos": [
             {
                 "Type": "APPDATA",
@@ -4462,13 +4164,6 @@
                 "Path": ".w3m",
                 "Signature": false
             }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".w3m",
-                "Signature": false
-            }
         ]
     },
     "Waterfox": {
@@ -4490,15 +4185,6 @@
             {
                 "Type": "FLATPAK",
                 "Path": "net.waterfox.waterfox/.waterfox",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": ".waterfox",
                 "Signature": [
                     "profiles.ini"
                 ]
@@ -4716,15 +4402,6 @@
             {
                 "Type": "SNAP",
                 "Path": "zen-browser-snap/common/.zen",
-                "Signature": [
-                    "profiles.ini"
-                ]
-            }
-        ],
-        "BSD": [
-            {
-                "Type": "HOME",
-                "Path": "zen",
                 "Signature": [
                     "profiles.ini"
                 ]
