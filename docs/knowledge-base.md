@@ -186,12 +186,9 @@ using the manifest and metadata in `installer/flatpak/`
 (`io.github.junimobyte.Atlas.yml`).
 
 `scripts/build_pkg.sh` packages the compiled payload into a native FreeBSD
-`.pkg` archive for system-wide installation via `pkg add`, registering XDG
-desktop entries and icons under `/usr/local/`. For systems without root
-access or spanning different major FreeBSD ABI releases,
-`scripts/install_bsd.sh` provides an automated standalone installer that
-verifies runtime compatibility (such as `compat13x`) and stages the
-application locally.
+`.pkg` archive for system-wide installation via `pkg add` (and clean removal
+via `pkg delete atlas`), registering XDG desktop entries and icons under
+`/usr/local/`.
 
 Both PyInstaller specs enforce the offline packaging policy for PyQt6,
 excluding Qt networking, web-engine, WebSocket,
@@ -239,7 +236,6 @@ application window. Windows uses its native icon asset separately.
 | `installer/flatpak/` | Flatpak manifest and desktop metadata. |
 | `scripts/build_flatpak.sh` | Flatpak package build script. |
 | `scripts/build_pkg.sh` | Native FreeBSD `.pkg` package build script. |
-| `scripts/install_bsd.sh` | FreeBSD/GhostBSD portable runner/installer. |
 | `installer/Atlas.iss` | Windows Inno Setup installer definition. |
 | `installer/msix/` | Windows Store MSIX manifest and assets. |
 | `scripts/setup_dev.sh` | Linux/macOS/BSD developer environment script. |

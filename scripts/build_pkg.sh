@@ -29,11 +29,11 @@ _build_pkg() {
         if command -v python >/dev/null 2>&1; then
             local py_ver
             py_ver="$(python -c '
-import re
-with open("pyproject.toml") as f:
+import re, sys
+with open(sys.argv[1], encoding="utf-8") as f:
     m = re.search(r"^[ \t]*version[ \t]*=[ \t]*\"([^\"]+)\"", f.read(), re.M)
     if m: print(m.group(1))
-' 2>/dev/null || true)"
+' "$pyproject" 2>/dev/null || true)"
             if [[ -n "$py_ver" ]]; then
                 printf '%s\n' "$py_ver"
                 return 0

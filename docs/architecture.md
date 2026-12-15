@@ -40,10 +40,8 @@ Packaging pipelines produce standalone, platform-tailored releases:
 - **Flatpak (`scripts/build_flatpak.sh`)**: Packages sandboxed Linux builds
   using the application manifest and metadata in `installer/flatpak/`
   (`io.github.junimobyte.Atlas.yml`).
-- **FreeBSD Package & Runner** (`scripts/build_pkg.sh`,
-  `scripts/install_bsd.sh`): Builds native `.pkg` archives registered to
-  `/usr/local/`, and provides an automated standalone installer for
-  cross-version compatibility on GhostBSD and FreeBSD.
+- **FreeBSD Package (`scripts/build_pkg.sh`)**: Builds native `.pkg` archives
+  registered under `/usr/local/` for clean installation and removal via `pkg`.
 - **Windows Packaging (`main.spec`, Inno Setup, MSIX)**: Compiles standalone
   portable executables via `main.spec`, traditional installers via
   `installer/Atlas.iss`, and Windows Store MSIX packages via `installer/msix/`.

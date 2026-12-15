@@ -1,57 +1,49 @@
 # 10. FreeBSD Package Distribution
 
-Date: 2026-09-07
+Date: 2026-12-15
 
 ## Status
 
-Accepted
+Accepted (Updated for FreeBSD 14+ `.pkg`-Only Distribution)
 
 ## Context
 
-Following the implementation of Linux packaging, we needed to properly
-support FreeBSD (and FreeBSD-derivatives like GhostBSD). While PyInstaller
-natively targets FreeBSD during build time, deploying the resulting standalone
-directories is a poor experience due to non-standard desktop integration and
-manual path management.
+Following the implementation of Linux Flatpak packaging, we needed a clean,
+maintainable way to distribute Atlas on FreeBSD and GhostBSD. While
+PyInstaller compiles natively on FreeBSD, shipping raw `.tar` archives with a
+custom `install_bsd.sh` script left untracked files in `/usr/local/` with no
+clean uninstall path and duplicated `.desktop` metadata and legacy FreeBSD 13
+(`compat13x-amd64`) compatibility checks.
 
-FreeBSD has a robust native package manager (`pkg`) that utilizes `.pkg`
-archives containing properly mapped binary files, library assets, and
-desktop application configurations (`+MANIFEST`, `plist`).
+FreeBSD has a native package manager (`pkg`) that handles installation, XDG
+desktop entries, and clean removal (`pkg delete atlas`) via `.pkg` archives.
+While `.pkg` enforces major-branch ABI checks (`FreeBSD:14:amd64`,
+`FreeBSD:15:amd64`), building via a CI version matrix keeps major-branch
+coverage simple (at most 1–2 active FreeBSD major releases at any time).
 
 ## Decision
 
-We support two distribution methods for FreeBSD:
+We standardize on native FreeBSD `.pkg` archives as the sole prebuilt
+FreeBSD release format, built by [`scripts/build_pkg.sh`](../../scripts/build_pkg.sh)
+and triggered by [`.github/workflows/build_bsd.yml`](../../.github/workflows/build_bsd.yml):
 
-### 1. Native FreeBSD Packages (.pkg)
-We automate the creation of native FreeBSD `.pkg` installers via a
-dedicated script (`scripts/build_pkg.sh`).
-
-1. **Reuse Existing PyInstaller Payloads**: To ensure consistency across
-   Unix-like systems and keep build times down, we utilize the exact same
-   `onedir` payload built during the PyInstaller Linux/BSD freezing step.
-2. **Native Tooling**: We use FreeBSD's native `pkg create` utility.
-3. **Dynamic Packing List (`plist`)**: `pkg create` requires an explicit
-   file manifest. `build_pkg.sh` dynamically generates this `plist`.
-4. **Standardized XDG Desktop Integration**: The build script embeds
-   XDG-compliant absolute paths into the desktop configuration.
-
-### 2. Standalone Portable Executable (install_bsd.sh)
-Because `.pkg` files enforce strict ABI architecture checks (e.g., FreeBSD 13
-vs 14), distributing a pre-compiled `.pkg` file directly to users often fails.
-To bypass this, we distribute the standalone PyInstaller binary
-(`Atlas-x64-Portable`) alongside `install_bsd.sh`. This script installs the
-necessary compatibility packages (like `compat13x-amd64`) and mimics the
-`.pkg` desktop integration by moving the binary to `/usr/local/bin`.
+1. **Single Native Format (`.pkg`):** CI runs `bash scripts/build_pkg.sh` to
+   freeze the single-file PyInstaller binary (`main.spec`) and package it with
+   `/usr/local/bin/atlas`, SVG icon, `atlas.desktop`, and `LICENSE`.
+2. **Retire `.tar` + `install_bsd.sh`:** Removed the standalone `.tar` archive,
+   `scripts/install_bsd.sh`, and legacy FreeBSD 13 `compat13x-amd64` ABI shims.
+3. **Major-Version CI Matrix:** Keep `matrix.release` in `build_bsd.yml`
+   targeted at actively supported FreeBSD major releases (currently `14.1` for
+   `14.x`, adding `15.0` once `vmactions/freebsd-vm` supports FreeBSD 15).
 
 ## Consequences
 
-- **Positive:** Users on FreeBSD and GhostBSD receive a first-class
-  installation experience compatible with `sudo pkg add`. Desktop
-  environments correctly cache and render the application menu shortcut.
-- **Positive:** Development and build workflows span Linux and FreeBSD with
-  isolated, standard bash scripts (`build_flatpak.sh`, `build_pkg.sh`).
-- **Negative:** Supporting FreeBSD demands that the packaging logic correctly
-  sets the installation prefix (to `/`) rather than `/usr/local`,
-  offsetting the internal `usr/local/...` structure, introducing a slight
-  deviation from traditional FreeBSD port behaviors. However, the end-user
-  outcome is identical.
+- **Positive:** FreeBSD and GhostBSD users get native package management
+  (`sudo pkg add Atlas-FreeBSD14-x64.pkg` and `sudo pkg delete atlas`) with
+  proper XDG desktop integration.
+- **Positive:** Eliminates `install_bsd.sh`, duplicate `.desktop` templates,
+  and FreeBSD 13 compatibility code.
+- **Negative:** A `.pkg` built on FreeBSD 14 targets `FreeBSD:14:amd64` (all
+  `14.x` releases) and requires a `15.0` matrix entry when targeting FreeBSD
+  15+. Source installs via `pip` + system `py*-qt6-pyqt` remain available for
+  other BSD variants (`OpenBSD`, `NetBSD`, `DragonFly BSD`).

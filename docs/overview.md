@@ -43,10 +43,8 @@ Atlas packages its Python application and Qt resources into self-contained
 releases tailored for each supported operating system:
 *   **Flatpak (`scripts/build_flatpak.sh`)**: Builds sandboxed Linux packages
     from manifest and desktop metadata maintained in `installer/flatpak/`.
-*   **FreeBSD / GhostBSD (`scripts/build_pkg.sh` & `scripts/install_bsd.sh`)**:
-    Generates native FreeBSD `.pkg` packages bound to `/usr/local/` and
-    provides an automated standalone runner script for cross-ABI
-    compatibility.
+*   **FreeBSD / GhostBSD (`scripts/build_pkg.sh`)**: Generates native
+    FreeBSD `.pkg` packages registered under `/usr/local/`.
 *   **Windows Portable & Installer (`main.spec`, Inno Setup, MSIX)**: Compiles
     standalone portable executables (`Atlas-x64-Portable.exe`), Inno Setup
     installers (`installer/Atlas.iss`), and MSIX packages for Microsoft Store

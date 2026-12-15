@@ -68,7 +68,7 @@ Download native executables and packages from [Releases](https://github.com/Juni
 - **Windows:** Standalone portable `.exe`, Inno Setup installer, or MSIX
   package
 - **Linux:** Flatpak (`.flatpak`) bundle
-- **FreeBSD:** Portable release bundle (`.tar` with installer) or native `.pkg`
+- **FreeBSD:** Native `.pkg` package (`sudo pkg add Atlas-FreeBSD14-x64.pkg`)
 
 ### Install with Flatpak (Linux)
 

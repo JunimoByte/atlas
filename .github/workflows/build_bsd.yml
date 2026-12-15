@@ -80,37 +80,23 @@ jobs:
             # 1. Run unit tests under native FreeBSD
             QT_QPA_PLATFORM=offscreen python3 -m pytest -q
 
-            # 2. Compile single-file portable binary
-            python3 -m PyInstaller main.spec --noconfirm --clean
+            # 2. Build portable binary and native FreeBSD .pkg
+            REL_TAG=$(echo "${{ matrix.release }}" | cut -d. -f1)
+            bash scripts/build_pkg.sh "dist/Atlas-FreeBSD${REL_TAG}-x64.pkg"
 
-            # 3. Verify binary existence and permissions
+            # 3. Verify and smoke-test the compiled binary
             if [ ! -f "dist/Atlas-x64-Portable" ]; then
               echo "Build failure: dist/Atlas-x64-Portable was not generated." >&2
               exit 1
             fi
             chmod +x dist/Atlas-x64-Portable
-
-            # 4. Smoke test the compiled binary directly on FreeBSD
             ./dist/Atlas-x64-Portable --version
             ./dist/Atlas-x64-Portable --cli --list
-
-            # 5. Stage the portable release bundle
-            rm -rf dist/FreeBSD_Release
-            mkdir -p dist/FreeBSD_Release
-            cp -p dist/Atlas-x64-Portable dist/FreeBSD_Release/
-            cp -p assets/icons/Icon.svg dist/FreeBSD_Release/
-            cp -p scripts/install_bsd.sh dist/FreeBSD_Release/
-            chmod +x dist/FreeBSD_Release/install_bsd.sh
-
-            # 6. Package as tar archive
-            REL_TAG=$(echo "${{ matrix.release }}" | cut -d. -f1)
-            cd dist
-            tar -cvf "Atlas-FreeBSD${REL_TAG}-x64.tar" FreeBSD_Release/
 
       - name: Upload FreeBSD Release Artifact
         uses: actions/upload-artifact@v7
         with:
           name: Atlas-FreeBSD-${{ matrix.release }}-x64
-          path: dist/Atlas-FreeBSD*-x64.tar
+          path: dist/Atlas-FreeBSD*-x64.pkg
           if-no-files-found: error
           retention-days: 14
