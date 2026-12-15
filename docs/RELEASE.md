@@ -86,7 +86,7 @@ git push origin v1.3
 
 Pushing a `v*` tag automatically triggers the official release builds on GitHub Actions:
 - **Build Linux Release**: Compiles `Atlas-Linux-x64.flatpak`.
-- **Build FreeBSD Release**: Compiles native FreeBSD `.pkg` packages on FreeBSD 14.1 runners.
+- **Build FreeBSD Release**: Compiles native FreeBSD `.pkg` packages on FreeBSD 14 and 15 runners.
 
 ---
 
@@ -97,7 +97,7 @@ Release workflows do **not** run on routine commits to keep developer CI fast (~
 1. Navigate to the repository's **Actions** tab on GitHub.
 2. Select the desired workflow in the left sidebar:
    - **Build Linux Release** (Flatpak)
-   - **Build FreeBSD Release** (FreeBSD 14.1 `.pkg`)
+   - **Build FreeBSD Release** (FreeBSD 14 & 15 `.pkg`)
    - **Build Solaris Release** (Solaris 11.4 package)
 3. Click the **Run workflow** dropdown button on the right.
 4. Select the target branch (e.g. `alpha`, `beta`, `main`) and click **Run workflow**.

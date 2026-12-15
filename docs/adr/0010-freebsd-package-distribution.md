@@ -33,17 +33,17 @@ and triggered by [`.github/workflows/build_bsd.yml`](../../.github/workflows/bui
 2. **Retire `.tar` + `install_bsd.sh`:** Removed the standalone `.tar` archive,
    `scripts/install_bsd.sh`, and legacy FreeBSD 13 `compat13x-amd64` ABI shims.
 3. **Major-Version CI Matrix:** Keep `matrix.release` in `build_bsd.yml`
-   targeted at actively supported FreeBSD major releases (currently `14.1` for
-   `14.x`, adding `15.0` once `vmactions/freebsd-vm` supports FreeBSD 15).
+   using leading major versions (`['14', '15']`) so `vmactions/freebsd-vm`
+   tracks the latest supported `14.x` and `15.x` VM images automatically.
 
 ## Consequences
 
 - **Positive:** FreeBSD and GhostBSD users get native package management
-  (`sudo pkg add Atlas-FreeBSD14-x64.pkg` and `sudo pkg delete atlas`) with
-  proper XDG desktop integration.
+  (`sudo pkg add Atlas-FreeBSD14-x64.pkg` or `Atlas-FreeBSD15-x64.pkg`, and
+  `sudo pkg delete atlas`) with proper XDG desktop integration.
 - **Positive:** Eliminates `install_bsd.sh`, duplicate `.desktop` templates,
   and FreeBSD 13 compatibility code.
-- **Negative:** A `.pkg` built on FreeBSD 14 targets `FreeBSD:14:amd64` (all
-  `14.x` releases) and requires a `15.0` matrix entry when targeting FreeBSD
-  15+. Source installs via `pip` + system `py*-qt6-pyqt` remain available for
-  other BSD variants (`OpenBSD`, `NetBSD`, `DragonFly BSD`).
+- **Negative:** Each `.pkg` targets one major FreeBSD ABI (`FreeBSD:14:amd64`
+  or `FreeBSD:15:amd64`). Source installs via `pip` + system `py*-qt6-pyqt`
+  remain available for other BSD variants (`OpenBSD`, `NetBSD`,
+  `DragonFly BSD`).
