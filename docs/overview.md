@@ -18,26 +18,20 @@ up not just standard releases, but also:
 > Settings) is fully backed up.
 
 ### 🖥️ Cross-Platform Kernel & OS Compatibility
-Engineered for maximum portability across Windows, Linux, BSD, and Solaris:
+Engineered for maximum portability across Windows, Linux, and macOS:
 *   **Windows (NT Kernel)**: 7, 8, 10, 11.
 *   **Linux (Linux Kernel / glibc 2.31+)**: Build portable releases on
     Ubuntu 20.04 LTS for the broadest practical compatibility with newer
     Linux desktop systems.
-*   **BSD (FreeBSD, GhostBSD, OpenBSD, NetBSD, DragonFly BSD)**: Native
-    support with automated `.pkg` generation (recommended to compile on
-    FreeBSD 13+ or GhostBSD 22+) and cross-BSD path mappings.
-*   **Solaris / SunOS / Illumos**: Native profile support for Firefox and
-    SeaMonkey with continuous integration verification on Solaris 11.
 *   **macOS (Darwin)**: Profile paths mapped across Chromium and Gecko
     browsers.
 
-### Linux and BSD Desktop Compatibility
+### Linux Desktop Compatibility
 
-Atlas uses Qt's XWayland/XCB backend on Unix-like platforms, including in
-Wayland sessions. This is intentional: it provides more consistent Qt
+Atlas uses Qt's XWayland/XCB backend on Linux, including in
+Wayland sessions where appropriate. This is intentional: it provides more consistent Qt
 theming, window decorations, and behavior across the desktop environments
-commonly used from Ubuntu 20.04 LTS onward, as well as on FreeBSD-based
-systems.
+commonly used from Ubuntu 20.04 LTS onward.
 
 The Linux development setup checks for the required XCB libraries and asks
 before installing missing dependencies. It stops if the compatibility layer is
@@ -51,13 +45,6 @@ releases tailored for each supported operating system:
     AppImage using `appimagetool`.
 *   **Flatpak (`scripts/build_flatpak.sh`)**: Builds sandboxed packages from
     manifest and desktop metadata maintained in `installer/flatpak/`.
-*   **Debian/Ubuntu (`scripts/build_deb.sh`)**: Reuses the Linux onedir payload
-    under `/opt/atlas` to create standard `.deb` packages with system desktop
-    and icon integration.
-*   **FreeBSD / GhostBSD (`scripts/build_pkg.sh` & `scripts/install_bsd.sh`)**:
-    Generates native FreeBSD `.pkg` packages bound to `/usr/local/` and
-    provides an automated standalone runner script for cross-ABI
-    compatibility.
 *   **Windows Portable & Installer (`main.spec`, Inno Setup, MSIX)**: Compiles
     standalone portable executables (`Atlas-x86_64-Portable.exe`), Inno Setup
     installers (`installer/Atlas.iss`), and MSIX packages for Microsoft Store
@@ -77,10 +64,6 @@ python -m atlas.main --version
 ```
 
 **As a Package:**
-
-On BSD and Solaris, install the matching native PyQt package before creating a
-virtual environment with `--system-site-packages`. PyPI does not provide
-portable PyQt wheels for those systems.
 
 Maintainers should use the [Runtime Contracts](runtime-contracts.md) for
 configuration lookup, Qt package policy, filesystem failures, and thread
@@ -147,7 +130,6 @@ Atlas/
 ├── installer/             # Packaging metadata
 │   ├── Atlas.iss          # Inno Setup Windows installer
 │   ├── appimage/          # AppImage launcher and desktop entry
-│   ├── debian/            # Debian control and desktop entry
 │   ├── flatpak/           # Flatpak manifest and desktop metadata
 │   └── msix/              # Windows Store MSIX manifest and assets
 ├── scripts/               # Build and environment setup scripts

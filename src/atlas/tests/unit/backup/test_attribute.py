@@ -174,13 +174,21 @@ def test_create_zip_info_does_not_follow_symlinks(
     target.write_text("data", encoding="utf-8")
     called = []
     real_lstat = Path.lstat
+    real_stat = Path.stat
 
     def spy_lstat(self: Path):
         called.append(self)
         return real_lstat(self)
 
-    def forbidden_stat(self: Path, *args: object, **kwargs: object) -> object:
-        raise AssertionError("create_zip_info must use lstat(), not stat()")
+    def forbidden_stat(
+        self: Path, *args: object, **kwargs: object
+    ) -> object:
+        # Python 3.12+ implements Path.lstat() via stat(follow_symlinks=False).
+        if self == target and kwargs.get("follow_symlinks", True):
+            raise AssertionError(
+                "create_zip_info must use lstat(), not stat()"
+            )
+        return real_stat(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "lstat", spy_lstat)
     monkeypatch.setattr(Path, "stat", forbidden_stat)

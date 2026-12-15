@@ -17,6 +17,8 @@ finish-args:
   - --filesystem=home:ro
   # Write access to the user's Downloads directory for backup archives
   - --filesystem=xdg-download
+  # Read host KDE Plasma color and style configuration inside the sandbox
+  - --filesystem=xdg-config/kdeglobals:ro
 
 cleanup-commands:
   - /app/cleanup-BaseApp.sh

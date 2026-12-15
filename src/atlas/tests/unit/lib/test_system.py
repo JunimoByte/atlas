@@ -17,29 +17,14 @@ from atlas.lib import system
         ("linux", "Linux"),
         ("Windows", "Windows"),
         ("win32", "Windows"),
-        ("FreeBSD", "BSD"),
-        ("OpenBSD", "BSD"),
-        ("NetBSD", "BSD"),
-        ("DragonFly", "BSD"),
-        ("bsd", "BSD"),
         ("Darwin", "Macos"),
         ("macos", "Macos"),
         ("mac", "Macos"),
-        ("SunOS", "SOLARIS"),
-        ("sunos", "SOLARIS"),
-        ("solaris", "SOLARIS"),
-        ("illumos", "SOLARIS"),
     ],
 )
 def test_normalize_os_key(raw_os: str, expected: str) -> None:
     """Verify raw OS identifiers normalize to their correct config keys."""
     assert system.normalize_os_key(raw_os) == expected
-
-
-def test_get_os_key_solaris() -> None:
-    """Verify get_os_key returns SOLARIS when platform.system is SunOS."""
-    with patch("platform.system", return_value="SunOS"):
-        assert system.get_os_key() == "SOLARIS"
 
 
 def test_get_os_key_macos() -> None:
@@ -71,3 +56,25 @@ def test_is_junction_windows_detection() -> None:
     ):
         with patch("os.lstat", return_value=mock_stat):
             assert system.is_junction("C:\\dummy\\junction") is True
+
+
+def test_is_junction_path_avoids_path_stat_follow_symlinks(
+    tmp_path: object,
+) -> None:
+    """Path.stat() on Python 3.8 rejects follow_symlinks; use os.lstat."""
+    from pathlib import Path
+    from unittest.mock import MagicMock
+
+    sample = Path(str(tmp_path)) / "file.txt"
+    mock_stat = MagicMock(st_reparse_tag=0, st_file_attributes=0x20)
+
+    def legacy_path_stat(self: Path) -> object:
+        raise AssertionError("Path.stat must not be called")
+
+    with patch("os.name", "nt"), patch.object(
+        system.os.path, "isjunction", None, create=True
+    ), patch.object(Path, "stat", legacy_path_stat), patch(
+        "os.lstat", return_value=mock_stat
+    ) as mocked_lstat:
+        assert system.is_junction(sample) is False
+        mocked_lstat.assert_called_once()

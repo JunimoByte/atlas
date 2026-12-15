@@ -339,8 +339,13 @@ class WindowsThemer:
                 LOGGER.debug("Could not apply windows11 style: %s", error)
 
         hints = QtGui.QGuiApplication.styleHints()
-        if hints and hasattr(hints, "setColorScheme"):
-            hints.setColorScheme(QtCore.Qt.ColorScheme.Unknown)
+        color_scheme = getattr(QtCore.Qt, "ColorScheme", None)
+        if (
+            hints
+            and hasattr(hints, "setColorScheme")
+            and color_scheme is not None
+        ):
+            hints.setColorScheme(color_scheme.Unknown)
 
         window.setStyleSheet("")
         WindowsChromeManager.apply_chrome(window, dark)
@@ -419,8 +424,8 @@ class ImageManager:
     @classmethod
     def apply_backdrop(cls, element) -> None:
         """Set a backdrop image to a widget."""
-        from atlas.lib.integration import _is_tiling_window_manager
-        if _is_tiling_window_manager():
+        from atlas.lib.system import is_tiling_window_manager
+        if is_tiling_window_manager():
             LOGGER.info("Tiling WM detected. Backdrop disabled.")
             return
         try:
@@ -534,5 +539,5 @@ def backdrop(element) -> None:
 
 def _is_tiling_wm() -> bool:
     """Compatibility alias for UI elements."""
-    from atlas.lib.integration import _is_tiling_window_manager
-    return _is_tiling_window_manager()
+    from atlas.lib.system import is_tiling_window_manager
+    return is_tiling_window_manager()

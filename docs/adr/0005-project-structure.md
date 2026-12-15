@@ -30,7 +30,7 @@ assets/           # icons and images
 configs/          # runtime configuration files
 docs/             # documentation and ADRs
 scripts/          # build and developer setup scripts
-installer/        # platform packaging metadata (appimage, debian, flatpak, msix, Atlas.iss)
+installer/        # platform packaging metadata (appimage, flatpak, msix, Atlas.iss)
 main.spec         # Windows PyInstaller definition
 appimage.spec     # Linux AppImage PyInstaller definition
 pyproject.toml    # build and dependency metadata

@@ -68,8 +68,7 @@ Atlas development follows:
 - Modular architecture principles
 - Clear separation of UI and pipeline logic
 - Backward compatibility constraints (Windows 7 → Windows 11, Linux
-  (glibc 2.31+), FreeBSD 13+ / GhostBSD 22+, OpenBSD, NetBSD, DragonFly BSD,
-  Solaris 11 / SunOS / Illumos)
+  (glibc 2.31+), macOS)
 - Linux desktop compatibility through the required XWayland/XCB backend
 
 These standards guide long-term maintainability.
@@ -79,7 +78,7 @@ These standards guide long-term maintainability.
 Atlas provides automated environment setup scripts for developers:
 
 - **Windows**: Run `scripts\setup_dev.bat` in Command Prompt.
-- **Linux / macOS / BSD**: Run `source scripts/setup_dev.sh` in Bash or Zsh.
+- **Linux / macOS**: Run `source scripts/setup_dev.sh` in Bash or Zsh.
 - **Manual setup**:
   ```bash
   python -m venv venv

@@ -661,6 +661,48 @@ def test_cancel_during_final_archive_returns_cancelled() -> None:
         assert p.created_archives == []
 
 
+def test_perform_backup_skips_empty_browser_archive(
+    pipeline: Pipeline,
+) -> None:
+    """Empty matched browser dirs are skipped when another archive builds."""
+
+    def compress_side_effect(
+        paths: list, zip_name: str, **kwargs: object
+    ) -> Path:
+        if "IE" in zip_name:
+            raise FileNotFoundError("No files to compress after scanning.")
+        return Path("/tmp/Firefox.zip")
+
+    with patch(
+        "atlas.backup.pipeline.archive.compress",
+        side_effect=compress_side_effect,
+    ):
+        ok = pipeline.perform_backup({"IE": ["/empty"], "Firefox": ["/ff"]})
+
+    assert ok is True
+    assert pipeline.created_archives == [Path("/tmp/Firefox.zip")]
+
+
+def test_run_returns_no_browsers_found_when_all_matched_empty(
+    pipeline: Pipeline,
+) -> None:
+    """Return NO_BROWSERS_FOUND if every matched folder had zero files."""
+    with patch.object(
+        pipeline, "scan_profiles", return_value={"IE": ["/empty"]}
+    ), patch.object(
+        pipeline, "estimate_size", return_value=0
+    ), patch.object(
+        pipeline, "_verify_disk_space", return_value=True
+    ), patch(
+        "atlas.backup.pipeline.archive.compress",
+        side_effect=FileNotFoundError("No files to compress after scanning."),
+    ):
+        result = pipeline.run()
+
+    assert result == PipelineResult.NO_BROWSERS_FOUND
+    assert pipeline.created_archives == []
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

@@ -8,8 +8,6 @@ PyInstaller spec file for Atlas application.
 - Includes resources and configuration files.
 - Detects which Qt binding is installed at build time and excludes the other
   to prevent PyInstaller's 'multiple Qt bindings' error.
-- On FreeBSD/GhostBSD, automatically adds system site-packages to pathex so
-  that pkg-installed PyQt is found and bundled correctly.
 """
 
 import os
@@ -27,6 +25,7 @@ if _scripts_dir not in sys.path:
 from pyinstaller_common import (  # noqa: E402
     build_analysis_config,
     enforce_offline_payload,
+    prune_unused_qt_binaries,
 )
 
 # PyInstaller builds for the Python interpreter's bitness. This works on
@@ -59,6 +58,7 @@ a = Analysis(
     optimize=0,
 )
 
+prune_unused_qt_binaries(a, _config["active_qt"])
 enforce_offline_payload(a)
 
 pyz = PYZ(a.pure)

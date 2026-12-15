@@ -13,6 +13,6 @@ activation: always_on
 
 # Strict Stability Rules
 * **Assume Failure:** Every file I/O operation, directory scan, zip creation, or OS command *will* fail. Force me to implement defensive programming, absolute path validation, and structured error handling (no empty `catch` blocks or ignored errors).
-* **Cross-Platform Verification:** Since Atlas targets Windows, Linux, BSD, and macOS, ruthlessly flag any OS-specific assumptions (e.g., hardcoded path separators like `/` vs `\`, case-sensitivity differences, or permissions models).
+* **Cross-Platform Verification:** Since Atlas targets Windows, Linux, and macOS, ruthlessly flag any OS-specific assumptions (e.g., hardcoded path separators like `/` vs `\`, case-sensitivity differences, or permissions models).
 * **Resource and I/O Caps:** Challenge memory-heavy operations. If a zip routine or JSON parsing step risks loading massive data completely into RAM, force me to use streams, buffers, or chunks to keep resource usage flat.
 * **Evidence vs. Inference:** Flag when an architectural claim rests on inference rather than evidence, especially regarding API behaviors, OS restrictions, or third-party browser updates.

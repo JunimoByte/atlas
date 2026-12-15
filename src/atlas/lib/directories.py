@@ -53,7 +53,7 @@ def get_downloads_dir() -> Path:
 
     On macOS the path is ``~/Downloads``.
 
-    On Linux and BSD the function reads the XDG ``user-dirs.dirs``
+    On Linux the function reads the XDG ``user-dirs.dirs``
     config file first, then the ``XDG_DOWNLOAD_DIR`` environment
     variable, then falls back to ``~/Downloads``, and finally to
     the exe-adjacent directory.
@@ -238,12 +238,12 @@ def _shell_folder_path_registry() -> Optional[Path]:
 
 
 # =============================================================================
-# LINUX / BSD RESOLUTION
+# LINUX RESOLUTION
 # =============================================================================
 
 
 def _get_linux_candidates() -> list:
-    """Return ordered list of Linux/BSD download dir candidates.
+    """Return ordered list of Linux download dir candidates.
 
     Returns:
         list: List of Path candidates, most preferred first.

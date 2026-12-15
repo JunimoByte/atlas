@@ -4,12 +4,14 @@ import glob
 import importlib
 import os
 import pkgutil
-import site
 import subprocess
 import sys
 import sysconfig
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+# Keep "Qt6/plugins/platformthemes" (specifically libqgtk3.so paired with
+# libgtk-3-0 in build_linux.yml and GDK_BACKEND=x11 in compatibility/qt.py):
+# Qt 6.7 on GNOME relies on libqgtk3.so for system dark/light palette colors.
 _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/styles",
     "Qt6/plugins/platformthemes",
@@ -18,8 +20,6 @@ _QT6_PLUGIN_SUBDIRS = (
     "Qt6/plugins/imageformats",
     "Qt6/plugins/wayland-decoration-client",
     "Qt6/plugins/xcbglintegrations",
-    "Qt6/plugins/generic",
-    "Qt6/plugins/egldeviceintegrations",
     "Qt6/plugins/wayland-graphics-integration-client",
 )
 
@@ -83,6 +83,16 @@ _OFFLINE_MODULE_PREFIXES = (
     "wsgiref",
 )
 
+_UNUSED_QT5_BINARY_MARKERS = (
+    "qwebgl",
+    "qxdgdesktopportal",
+    "qt5websockets",
+    "qt5network",
+    "qt5quick",
+    "qt5qml",
+    "qt5qmlmodels",
+)
+
 _OFFLINE_BINARY_MARKERS = tuple(
     f"{prefix}{cap}"
     for prefix in ("Qt", "Qt5", "Qt6")
@@ -131,14 +141,6 @@ _STANDARD_LIBRARY_EXCLUDES = (
     "cgitb",
     "wsgiref",
     "mimetypes",
-)
-
-_POSIX_SYSTEM_PLATFORMS = (
-    "freebsd",
-    "openbsd",
-    "netbsd",
-    "dragonfly",
-    "sunos",
 )
 
 
@@ -215,25 +217,6 @@ def find_libpython(
                 print(f"{spec_name}: libpython -> {real}")
                 return [(real, ".")]
     return []
-
-
-def collect_bsd_extra_paths(spec_name: str) -> List[str]:
-    """Return system site-packages paths needed on BSD/Solaris builds."""
-    extra_paths: List[str] = []
-    if not sys.platform.startswith(_POSIX_SYSTEM_PLATFORMS):
-        return extra_paths
-
-    for scheme in ("posix_prefix", "posix_user"):
-        candidate = sysconfig.get_path("platlib", scheme)
-        if candidate and candidate not in extra_paths:
-            extra_paths.append(candidate)
-    for site_dir in site.getsitepackages():
-        if site_dir not in extra_paths:
-            extra_paths.append(site_dir)
-
-    if extra_paths:
-        print(f"{spec_name}: BSD detected - adding to pathex: {extra_paths}")
-    return extra_paths
 
 
 def detect_qt_binding(spec_name: str) -> Tuple[str, str]:
@@ -318,12 +301,32 @@ def build_analysis_config(
         hiddenimports.extend(collect_submodules(package_name))
 
     return {
-        "pathex": ["src"] + collect_bsd_extra_paths(spec_name),
+        "active_qt": active_qt,
+        "pathex": ["src"],
         "binaries": find_libpython(spec_name, linux_only=linux_only_libpython),
         "datas": collect_datas(active_qt, collect_data_files_fn),
         "hiddenimports": hiddenimports,
         "excludes": build_excludes(excluded_qt),
     }
+
+
+def prune_unused_qt_binaries(
+    analysis: Any, active_qt: Optional[str] = None
+) -> None:
+    """Drop unused Qt5 plugins and network/QML DLLs pulled by qwebgl."""
+    if active_qt is None:
+        active_qt, _ = detect_qt_binding("pyinstaller")
+    if active_qt != "PyQt5":
+        return
+
+    analysis.binaries = [
+        entry
+        for entry in analysis.binaries
+        if not any(
+            marker in entry[0].lower()
+            for marker in _UNUSED_QT5_BINARY_MARKERS
+        )
+    ]
 
 
 def _is_blocked_module(path: str) -> bool:

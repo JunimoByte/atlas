@@ -15,7 +15,7 @@ I chose **Python** as the core programming language.
   behavior during backup operations.
 - **Cross-platform Capabilities**: Python's standard library offers consistent
   abstractions for filesystem access (e.g., `pathlib`, `os`), enabling
-  predictable behavior on Windows, Linux, and FreeBSD without
+  predictable behavior on Windows, Linux, and macOS without
   platform-specific builds.
 - **Maintainability**: Python's readability lowers the barrier for long-term
   maintenance, code reviews, and external contributions.

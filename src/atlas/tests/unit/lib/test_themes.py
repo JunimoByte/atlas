@@ -63,7 +63,8 @@ def test_initialize_accepts_color_scheme_signal_value(
     mock_window.findChild.return_value = None
 
     themes.initialize(mock_window)
-    connected[0](themes.QtCore.Qt.ColorScheme.Dark)
+    scheme_enum = getattr(themes.QtCore.Qt, "ColorScheme", None)
+    connected[0](scheme_enum.Dark if scheme_enum is not None else 2)
 
     assert apply_theme.call_count == 2
 
@@ -180,6 +181,12 @@ def test_apply_native_windows_theme_uses_qt_palette(
 ) -> None:
     """Modern PyQt6 uses Qt's system-following colour scheme API."""
     hints = MagicMock()
+    color_scheme = getattr(themes.QtCore.Qt, "ColorScheme", None)
+    if color_scheme is None:
+        color_scheme = MagicMock()
+        monkeypatch.setattr(
+            themes.QtCore.Qt, "ColorScheme", color_scheme, raising=False
+        )
     monkeypatch.setattr(
         themes.QtGui.QGuiApplication, "styleHints", lambda: hints
     )
@@ -189,9 +196,7 @@ def test_apply_native_windows_theme_uses_qt_palette(
 
     themes.WindowsThemer._apply_native(mock_window, True)
 
-    hints.setColorScheme.assert_called_once_with(
-        themes.QtCore.Qt.ColorScheme.Unknown
-    )
+    hints.setColorScheme.assert_called_once_with(color_scheme.Unknown)
     mock_window.setStyleSheet.assert_called_once_with("")
     themes.WindowsChromeManager.apply_chrome.assert_called_once_with(
         mock_window, True
