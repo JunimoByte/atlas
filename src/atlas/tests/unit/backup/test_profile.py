@@ -389,6 +389,21 @@ def test_get_browser_name_from_path_returns_unknown_for_no_match(
     assert result == "Unknown"
 
 
+def test_unavailable_winerror_treated_as_absent_profile_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows NTFS reparse/sharing errors should not abort the scan."""
+    err = OSError(0, "The file cannot be accessed by the system")
+    err.winerror = 1920
+    monkeypatch.setattr(profile_module.os, "name", "nt")
+
+    def raising_stat(path: object, *args: object, **kwargs: object) -> object:
+        raise err
+
+    monkeypatch.setattr(profile_module.os, "stat", raising_stat)
+    assert profile_module._path_exists(tmp_path) is False
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

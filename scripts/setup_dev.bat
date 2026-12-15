@@ -18,6 +18,18 @@ REM ---------------------------------------------------------------------------
 REM 1. Create venv if it doesn't exist
 REM ---------------------------------------------------------------------------
 if not exist "%VENV_PATH%\Scripts\activate.bat" (
+    python --version >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: Python is not available on PATH.
+        echo Make sure Python 3.12+ is installed and on PATH.
+        exit /b 1
+    )
+    python -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)" >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: Python 3.12+ is required.
+        echo Make sure Python 3.12+ is installed and first on PATH.
+        exit /b 1
+    )
     echo Creating new virtual environment...
     python -m venv "%VENV_PATH%"
     if errorlevel 1 (
@@ -30,35 +42,53 @@ if not exist "%VENV_PATH%\Scripts\activate.bat" (
 )
 
 REM ---------------------------------------------------------------------------
-REM 2. Activate
+REM 2. Activate and verify Python version
 REM ---------------------------------------------------------------------------
 echo Activating virtual environment...
 call "%VENV_PATH%\Scripts\activate.bat"
+if errorlevel 1 (
+    echo ERROR: Failed to activate virtual environment.
+    exit /b 1
+)
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)" >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Existing virtual environment uses an older Python version.
+    echo Delete "%VENV_PATH%" and re-run with Python 3.12+.
+    exit /b 1
+)
 
 REM ---------------------------------------------------------------------------
 REM 3. Upgrade pip
 REM ---------------------------------------------------------------------------
 echo Upgrading pip...
 python -m pip install --upgrade pip --quiet
+if errorlevel 1 (
+    echo WARNING: pip upgrade failed, continuing with existing pip...
+)
 
 REM ---------------------------------------------------------------------------
-REM 4. Install dev tools (pytest, ruff, black, flake8, pytest-qt)
+REM 4. Install dev tools and editable package
 REM ---------------------------------------------------------------------------
 echo Installing dev tools...
 python -m pip install --quiet -e "%PROJECT_ROOT%[dev]"
 if errorlevel 1 (
-    echo WARNING: Some dev tools could not be installed on this Python version.
-    echo          Linting and testing may be limited. Continuing setup...
+    echo ERROR: Failed to install package and dev dependencies.
+    exit /b 1
 )
 
 REM ---------------------------------------------------------------------------
-REM 5. Install PyQt6
+REM 5. Ensure PyQt6 is installed
 REM ---------------------------------------------------------------------------
-echo Installing PyQt6...
-python -m pip install --quiet "PyQt6>=6.8"
+python -c "import PyQt6.QtCore" >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: Failed to install PyQt6. Make sure Python 3.12+ is active.
-    exit /b 1
+    echo Installing PyQt6...
+    python -m pip install --quiet "PyQt6>=6.8"
+    if errorlevel 1 (
+        echo ERROR: Failed to install PyQt6. Make sure Python 3.12+ is active.
+        exit /b 1
+    )
+) else (
+    echo PyQt6 already installed.
 )
 
 REM ---------------------------------------------------------------------------

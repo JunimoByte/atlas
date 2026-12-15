@@ -22,20 +22,27 @@ REM ---------------------------------------------------------------------------
 REM 1. Activate virtual environment if present
 REM ---------------------------------------------------------------------------
 if exist "%PROJECT_ROOT%\venv\Scripts\activate.bat" (
-    echo Activating virtual environment (%PROJECT_ROOT%\venv^)...
+    echo Activating virtual environment: %PROJECT_ROOT%\venv
     call "%PROJECT_ROOT%\venv\Scripts\activate.bat"
 ) else if exist "%PROJECT_ROOT%\.venv\Scripts\activate.bat" (
-    echo Activating virtual environment (%PROJECT_ROOT%\.venv^)...
+    echo Activating virtual environment: %PROJECT_ROOT%\.venv
     call "%PROJECT_ROOT%\.venv\Scripts\activate.bat"
 )
 
 REM ---------------------------------------------------------------------------
-REM 2. Verify Python and PyInstaller availability
+REM 2. Verify Python 3.12+ and PyInstaller availability
 REM ---------------------------------------------------------------------------
 python --version >nul 2>&1
 if errorlevel 1 (
     echo ERROR: Python is not available on PATH or in venv.
     echo Please install Python 3.12+ or run scripts\setup_dev.bat first.
+    exit /b 1
+)
+
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)" >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Python 3.12+ is required.
+    echo Please install Python 3.12+ or recreate venv via scripts\setup_dev.bat.
     exit /b 1
 )
 
@@ -108,8 +115,8 @@ if not "%ISCC_CMD%"=="" (
     )
 ) else (
     echo.
-    echo NOTE: Inno Setup compiler (ISCC.exe) was not found.
-    echo       To build the setup installer (.exe), install Inno Setup 5 or 6,
+    echo NOTE: Inno Setup compiler ISCC.exe was not found.
+    echo       To build the setup installer .exe, install Inno Setup 5 or 6,
     echo       or open installer\Atlas.iss in the Inno Setup IDE and click Compile.
 )
 

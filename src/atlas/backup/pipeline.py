@@ -165,6 +165,7 @@ class Pipeline:
         self.created_archives: List[Path] = []
         self._total_bytes: int = 0
         self._disk_full = False
+        self._all_skipped_empty = False
 
         all_browsers = browsers.grab()
         if target_browser and target_browser.strip():
@@ -321,6 +322,12 @@ class Pipeline:
             return PipelineResult.CANCELLED
 
         backup_succeeded = self.perform_backup(matches)
+        return self._finalize_backup_result(backup_succeeded)
+
+    def _finalize_backup_result(
+        self, backup_succeeded: bool
+    ) -> PipelineResult:
+        """Translate backup outcome flags into the final PipelineResult."""
         if self.is_cancelled():
             return PipelineResult.CANCELLED
         if self._disk_full:
@@ -333,6 +340,9 @@ class Pipeline:
         if not backup_succeeded:
             LOGGER.error("Pipeline finished with backup errors.")
             return PipelineResult.FAILED
+        if self._all_skipped_empty:
+            self._emit(self.no_browsers_found_callback)
+            return PipelineResult.NO_BROWSERS_FOUND
 
         LOGGER.info("Pipeline complete.")
         return PipelineResult.SUCCESS
@@ -497,6 +507,7 @@ class Pipeline:
         """
         self.created_archives = []
         self._disk_full = False
+        self._all_skipped_empty = False
         total = len(browser_matches)
         completed = 0
         backup_succeeded = True
@@ -543,8 +554,7 @@ class Pipeline:
                         LOGGER.error("Failed to create archive: %s", zip_name)
 
             except FileNotFoundError as error:
-                backup_succeeded = False
-                LOGGER.warning("Skipped archive %s: %s", zip_name, error)
+                LOGGER.warning("Skipped empty archive %s: %s", zip_name, error)
             except OSError as error:
                 if is_disk_full(error):
                     LOGGER.critical("Disk full during backup: %s", error)
@@ -565,4 +575,5 @@ class Pipeline:
         if self.is_cancelled():
             return False
 
+        self._all_skipped_empty = backup_succeeded and completed == 0
         return backup_succeeded

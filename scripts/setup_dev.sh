@@ -170,7 +170,9 @@ setup_linux_xcb() {
     _print_missing_xcb
     printf "Install them now? [y/N] "
     local response
-    read -r response
+    if ! read -r response; then
+        response="N"
+    fi
     case "${response:-N}" in
         Y|y|YES|yes|Yes)
             _install_xcb_libraries || echo "WARNING: XCB install skipped."
@@ -227,6 +229,14 @@ setup_venv() {
         echo "Using $py_bin (matches pkg PyQt version)."
         "$py_bin" -m venv --system-site-packages "$VENV_PATH"
     else
+        if ! command -v python3 >/dev/null 2>&1; then
+            echo "ERROR: python3 not found. Install Python 3.12+ and retry." >&2
+            return 1 2>/dev/null || exit 1
+        fi
+        if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
+            echo "ERROR: Python 3.12+ is required (found $(python3 -V 2>&1))." >&2
+            return 1 2>/dev/null || exit 1
+        fi
         python3 -m venv "$VENV_PATH" || {
             echo "ERROR: Failed to create venv. Install python3-venv and retry."
             return 1 2>/dev/null || exit 1
@@ -235,12 +245,23 @@ setup_venv() {
 }
 
 # -----------------------------------------------------------------------------
-# STEP 2 — Activate
+# STEP 2 — Activate & verify Python 3.12+
 # -----------------------------------------------------------------------------
 activate_venv() {
     echo "Activating virtual environment..."
     # shellcheck disable=SC1091
-    source "$VENV_PATH/bin/activate"
+    source "$VENV_PATH/bin/activate" || {
+        echo "ERROR: Failed to activate virtual environment." >&2
+        return 1 2>/dev/null || exit 1
+    }
+}
+
+_verify_venv_python() {
+    if ! python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
+        echo "ERROR: Existing venv uses $(python -V 2>&1); Python 3.12+ required." >&2
+        echo "       Remove \"$VENV_PATH\" and re-run: source \"$PROJECT_ROOT/scripts/setup_dev.sh\"" >&2
+        return 1 2>/dev/null || exit 1
+    fi
 }
 
 # -----------------------------------------------------------------------------
@@ -248,7 +269,9 @@ activate_venv() {
 # -----------------------------------------------------------------------------
 upgrade_pip() {
     echo "Upgrading pip..."
-    python -m pip install --upgrade pip --quiet
+    python -m pip install --upgrade pip --quiet || {
+        echo "WARNING: pip upgrade failed, continuing with existing pip..." >&2
+    }
 }
 
 # -----------------------------------------------------------------------------
@@ -379,11 +402,12 @@ except ImportError:
 # =============================================================================
 # MAIN
 # =============================================================================
-setup_linux_xcb   || { return 1 2>/dev/null || exit 1; }
-setup_venv        || { return 1 2>/dev/null || exit 1; }
-activate_venv
+setup_linux_xcb    || { return 1 2>/dev/null || exit 1; }
+setup_venv         || { return 1 2>/dev/null || exit 1; }
+activate_venv      || { return 1 2>/dev/null || exit 1; }
+_verify_venv_python || { return 1 2>/dev/null || exit 1; }
 upgrade_pip
-install_dev_tools || { return 1 2>/dev/null || exit 1; }
+install_dev_tools  || { return 1 2>/dev/null || exit 1; }
 install_qt_binding || { return 1 2>/dev/null || exit 1; }
 install_pyinstaller
 print_summary
