@@ -109,10 +109,10 @@ def is_junction(path_or_entry: object) -> bool:
             return False
 
     try:
-        if hasattr(path_or_entry, "stat"):
+        if isinstance(path_or_entry, os.DirEntry):
             st = path_or_entry.stat(follow_symlinks=False)
         else:
-            st = os.lstat(str(path_or_entry))
+            st = os.lstat(os.fspath(path_or_entry))
         tag = getattr(st, "st_reparse_tag", 0)
         attrs = getattr(st, "st_file_attributes", 0)
         return bool(tag == 0xA0000003 or (attrs & 0x400))
