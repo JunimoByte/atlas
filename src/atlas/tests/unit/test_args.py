@@ -282,28 +282,3 @@ def test_parse_args_embedded_runtime_missing_argv(
     monkeypatch.delattr(args.sys, "argv", raising=False)
     parsed = args.parse_args(None)
     assert parsed.cli is False
-
-
-@pytest.mark.parametrize(
-    ("argv", "expected"),
-    [
-        ([], False),
-        (["-platform", "windows"], False),
-        (["-qwindowtitle", "Atlas"], False),
-        (["--unknown-qt-flag"], False),
-        (["--help"], True),
-        (["-h"], True),
-        (["--version"], True),
-        (["-v"], True),
-        (["--cli"], True),
-        (["-l"], True),
-        (["-lq"], True),
-        (["--browser=Firefox"], True),
-        (["--output=out"], True),
-        (["--cli", "--", "-platform"], True),
-        (["--", "--help"], False),
-    ],
-)
-def test_wants_console_output_flags(argv: list[str], expected: bool) -> None:
-    """Verify CLI/help/version flags match console without Qt args."""
-    assert args.wants_console_output(argv) is expected

@@ -172,53 +172,6 @@ CLI_FLAGS = frozenset(
     {"cli", "list", "browser", "json", "verify", "output"}
 )
 
-_CONSOLE_LONG_FLAGS = frozenset(
-    {
-        "--help",
-        "--version",
-        "--cli",
-        "--output",
-        "--list",
-        "--browser",
-        "--quiet",
-        "--json",
-        "--verify",
-    }
-)
-_CONSOLE_VALUE_LONG_FLAGS = frozenset({"--output", "--browser"})
-_CONSOLE_SHORT_CHARS = frozenset({"h", "v", "o", "l", "b", "q", "C"})
-
-
-def wants_console_output(argv: Optional[Sequence[str]] = None) -> bool:
-    """Return True if raw argv contains flags that write to a console.
-
-    Checked before :func:`parse_args` so GUI-subsystem Windows builds can
-    attach to a parent console prior to ``argparse`` handling ``--help``,
-    ``--version``, or CLI parse errors without matching Qt flags such as
-    ``-platform`` or ``-qwindowtitle``.
-    """
-    if argv is None:
-        raw = getattr(sys, "argv", None)
-        argv = raw[1:] if raw is not None else []
-
-    for token in argv:
-        if token == "--":
-            break
-        if token in _CONSOLE_LONG_FLAGS:
-            return True
-        if token.startswith("--") and "=" in token:
-            opt, _ = token.split("=", 1)
-            if opt in _CONSOLE_VALUE_LONG_FLAGS:
-                return True
-        if (
-            token.startswith("-")
-            and not token.startswith("--")
-            and len(token) > 1
-            and set(token[1:]).issubset(_CONSOLE_SHORT_CHARS)
-        ):
-            return True
-    return False
-
 
 def is_cli_mode(args: Optional[argparse.Namespace]) -> bool:
     """Return True if any CLI-specific action or flag was requested.

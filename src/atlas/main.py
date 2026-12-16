@@ -11,7 +11,7 @@ Handles initialization, configuration verification, UI setup, and execution.
 import logging
 import sys
 
-from atlas.args import is_cli_mode, parse_args, wants_console_output
+from atlas.args import is_cli_mode, parse_args
 
 # =============================================================================
 # LOGGING
@@ -61,7 +61,8 @@ def _attach_windows_console() -> None:
 
 def _prepare_console_and_logging(force_console: bool = False) -> None:
     """Attach Windows parent console when needed and initialize logging."""
-    if force_console or wants_console_output():
+    has_args = len(getattr(sys, "argv", None) or ()) > 1
+    if force_console or has_args:
         _attach_windows_console()
     _rebind_root_log_streams()
     if sys.stderr is not None and hasattr(sys.stderr, "write"):
