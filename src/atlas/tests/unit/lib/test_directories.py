@@ -307,6 +307,35 @@ def test_exe_adjacent_dir_dev() -> None:
         assert result.is_absolute()
 
 
+def test_get_downloads_dir_skips_existing_readonly_directory(
+    tmp_path: Path,
+) -> None:
+    """Verify an existing non-writable candidate triggers fallback."""
+    readonly_dir = tmp_path / "readonly_downloads"
+    readonly_dir.mkdir()
+    writable_dir = tmp_path / "writable_fallback"
+    writable_dir.mkdir()
+
+    real_named_temp = directories.tempfile.NamedTemporaryFile
+
+    def fake_probe(*args, **kwargs):
+        if Path(kwargs.get("dir", "")) == readonly_dir.resolve():
+            raise PermissionError("Read-only Downloads mount")
+        return real_named_temp(*args, **kwargs)
+
+    with patch(
+        "atlas.lib.directories.platform.system", return_value="Linux"
+    ), patch(
+        "atlas.lib.directories._get_linux_candidates",
+        return_value=[readonly_dir, writable_dir],
+    ), patch(
+        "atlas.lib.directories.tempfile.NamedTemporaryFile",
+        side_effect=fake_probe,
+    ):
+        resolved = directories.get_downloads_dir()
+        assert resolved == writable_dir.resolve()
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

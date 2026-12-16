@@ -16,6 +16,7 @@ import os
 import platform
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -441,22 +442,26 @@ def _get_exe_adjacent_dir() -> Path:
 
 
 def _ensure_directory(path: Path) -> bool:
-    """Create a directory (and parents) if it does not exist.
+    """Create a directory (and parents) and verify it is writable.
 
     Args:
-        path: Directory to create.
+        path: Directory to create and probe for write access.
 
     Returns:
-        bool: True if the directory exists or was created
-            successfully, False otherwise.
+        bool: True if the directory exists (or was created) and allows
+            creating files inside it, False otherwise.
 
     """
     try:
         path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            dir=path, prefix=".atlas_probe_", delete=True
+        ):
+            pass
         return True
     except OSError as error:
         LOGGER.warning(
-            "Could not create directory %s: %s",
+            "Directory %s is unavailable or not writable: %s",
             path,
             error,
         )

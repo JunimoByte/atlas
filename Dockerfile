@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=mcr.microsoft.com/mirror/docker/library/python:3.12-slim
+ARG BASE_IMAGE=python:3.12-slim
 FROM ${BASE_IMAGE}
 
 # System dependencies for Qt6 / PyQt6 on headless Linux

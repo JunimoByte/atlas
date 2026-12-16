@@ -151,6 +151,54 @@ def check_iss(version: str) -> Tuple[bool, str]:
     return True, f"Atlas.iss resolves version '{version}' cleanly"
 
 
+def _to_four_part_version(version: str) -> Optional[str]:
+    """Normalize major.minor[.patch] version strings into X.Y.Z.W for MSIX."""
+    match = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$", version)
+    if not match:
+        return None
+    parts = [group or "0" for group in match.groups()]
+    return ".".join(parts)
+
+
+def check_packaging_metadata(version: str) -> Tuple[bool, str]:
+    """Verify MSIX manifest and Flatpak metainfo stay synced with version."""
+    expected_msix = _to_four_part_version(version)
+    msix_path = ROOT / "installer" / "msix" / "AppxManifest.xml"
+    msix_text = msix_path.read_text(encoding="utf-8")
+    msix_match = re.search(r'Version="([^"]+)"', msix_text)
+    if not msix_match or (
+        expected_msix is not None and msix_match.group(1) != expected_msix
+    ):
+        found = msix_match.group(1) if msix_match else "missing"
+        return (
+            False,
+            f"AppxManifest.xml Version='{found}', expected '{expected_msix}'",
+        )
+
+    meta_path = (
+        ROOT
+        / "installer"
+        / "flatpak"
+        / "io.github.junimobyte.Atlas.metainfo.xml"
+    )
+    meta_text = meta_path.read_text(encoding="utf-8")
+    if f'<release version="{version}"' not in meta_text:
+        return (
+            False,
+            f"metainfo.xml missing <release version=\"{version}\" ...>",
+        )
+
+    branch_res = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
+    branch = branch_res.stdout.strip() if branch_res.returncode == 0 else ""
+    if branch in ("beta", "main") and "/atlas/next/" in meta_text:
+        return (
+            False,
+            "metainfo.xml still points screenshot URLs at 'next' branch",
+        )
+
+    return True, "MSIX and Flatpak metadata match release version"
+
+
 def check_linter(tool: str) -> Tuple[bool, str]:
     """Execute a linter module gently, skipping if not installed."""
     cmd = (
@@ -257,7 +305,12 @@ def main() -> int:
     if not _status(ok, msg):
         errors.append(msg)
 
-    # 5. Linters & 6. Tests
+    # 5. Packaging Metadata Synchronization
+    ok, msg = check_packaging_metadata(version or "")
+    if not _status(ok, msg):
+        errors.append(msg)
+
+    # 6. Linters & 7. Tests
     _run_linters(args.skip_lint, errors)
     _run_tests(args.skip_tests, errors)
 

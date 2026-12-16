@@ -6,7 +6,10 @@
   #define MyAppVersion ExecAndGetFirstLine("python", "-c ""import os, sys; sys.path.insert(0, os.path.abspath('../src')); from atlas.args import VERSION; print(VERSION)""", SourcePath)
 #endif
 #if MyAppVersion == ""
-  #define MyAppVersion "1.3"
+  #define MyAppVersion ExecAndGetFirstLine("py", "-3 -c ""import os, sys; sys.path.insert(0, os.path.abspath('../src')); from atlas.args import VERSION; print(VERSION)""", SourcePath)
+#endif
+#if MyAppVersion == ""
+  #error "Could not resolve MyAppVersion from pyproject.toml; ensure Python 3.12+ is on PATH."
 #endif
 
 #define MyAppPublisher "JunimoByte"

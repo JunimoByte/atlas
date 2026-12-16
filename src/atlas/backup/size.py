@@ -16,7 +16,7 @@ import shutil
 import stat
 import time
 from pathlib import Path
-from typing import Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from atlas.backup import filter as backup_filter
 from atlas.backup.archive import get_zip_output_dir
@@ -78,7 +78,7 @@ class _ScanCancelledError(InterruptedError):
 def _check_scan_interruption(
     start_time: float,
     path_str: Union[str, Path],
-    cancel_callback: Union[None, callable],
+    cancel_callback: Optional[Callable[[], bool]],
 ) -> None:
     """Raise when a size scan has been cancelled or timed out."""
     if cancel_callback and cancel_callback():
@@ -152,7 +152,7 @@ def format_size(bytes_size: Union[int, float]) -> str:
 
 def get_directory_size(  # noqa: C901
     path_str: Union[str, Path],
-    cancel_callback: Union[None, callable] = None,
+    cancel_callback: Optional[Callable[[], bool]] = None,
 ) -> int:
     """Recursively compute the total size of a directory.
 

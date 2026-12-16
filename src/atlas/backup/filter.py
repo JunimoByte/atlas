@@ -25,18 +25,28 @@ LOGGER = logging.getLogger(__name__)
 # BLACKLIST CONFIGURATION
 # =============================================================================
 
+
+def _parse_blacklist_config(
+    data: object,
+) -> Tuple[set[str], set[str], dict[str, set[str]]]:
+    """Validate and normalize parsed ``blacklist.json`` configuration data."""
+    if not isinstance(data, dict) or not data:
+        raise ValueError("blacklist.json is missing, unreadable, or empty")
+    return (
+        {folder.lower() for folder in data["SKIP_FOLDERS"]},
+        {ext.lower() for ext in data["SKIP_FILE_EXTENSION"]},
+        {
+            ext.lower(): {name.lower() for name in names}
+            for ext, names in data["SKIP_FILE_WITH_EXTENSION"].items()
+        },
+    )
+
+
 try:
     BLACKLIST_JSON = load_json("blacklist.json")
-    SKIP_FOLDERS = {f.lower() for f in BLACKLIST_JSON.get("SKIP_FOLDERS", [])}
-    SKIP_FILE_EXTENSION = {
-        ext.lower() for ext in BLACKLIST_JSON.get("SKIP_FILE_EXTENSION", [])
-    }
-    SKIP_FILE_WITH_EXTENSION = {
-        ext.lower(): {name.lower() for name in names}
-        for ext, names in BLACKLIST_JSON.get(
-            "SKIP_FILE_WITH_EXTENSION", {}
-        ).items()
-    }
+    SKIP_FOLDERS, SKIP_FILE_EXTENSION, SKIP_FILE_WITH_EXTENSION = (
+        _parse_blacklist_config(BLACKLIST_JSON)
+    )
 except Exception as error:
     LOGGER.error("Failed to load blacklist.json: {}".format(error))
     raise RuntimeError(

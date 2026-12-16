@@ -66,6 +66,27 @@ def test_safe_zipinfo_date_missing_file() -> None:
     assert result == (1980, 1, 1, 0, 0, 0)
 
 
+def test_safe_zipinfo_date_extreme_timestamp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify OverflowError/ValueError timestamps fall back cleanly."""
+    target = tmp_path / "weird.txt"
+    target.write_text("x", encoding="utf-8")
+    expected = (1980, 1, 1, 0, 0, 0)
+    assert attribute.safe_zipinfo_date(target, mtime=1e20) == expected
+    assert attribute.safe_zipinfo_date(target, mtime=float("inf")) == expected
+
+    def raise_value_error(_ts: float) -> object:
+        raise ValueError("out of range")
+
+    monkeypatch.setattr(
+        attribute,
+        "datetime",
+        type("dt", (), {"fromtimestamp": staticmethod(raise_value_error)}),
+    )
+    assert attribute.safe_zipinfo_date(target, mtime=100.0) == expected
+
+
 # =============================================================================
 # =============================================================================
 # TESTS — Set file permissions
@@ -110,6 +131,12 @@ def test_create_zip_info_sets_compress_deflated(sample_file: Path) -> None:
     """Verify that compress_type is explicitly set to ZIP_DEFLATED."""
     zi = attribute.create_zip_info(sample_file)
     assert zi.compress_type == zipfile.ZIP_DEFLATED
+
+
+def test_create_zip_info_sets_file_size(sample_file: Path) -> None:
+    """Verify file_size is populated so ZipFile enables ZIP64 above 2 GiB."""
+    zi = attribute.create_zip_info(sample_file)
+    assert zi.file_size == sample_file.stat().st_size
 
 
 def test_create_zip_info_reuses_provided_stat_result(

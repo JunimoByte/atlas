@@ -113,3 +113,54 @@ def test_package_main_entry_point() -> None:
 def test_attach_windows_console_safe() -> None:
     """Verify _attach_windows_console runs safely across platforms."""
     main._attach_windows_console()
+
+
+def test_main_attaches_console_before_parse_args() -> None:
+    """Ensure --version/--help flags attach console before argparse exits."""
+    events: list[str] = []
+
+    def record_attach() -> None:
+        events.append("attach")
+
+    def record_parse() -> None:
+        events.append("parse")
+        raise SystemExit(0)
+
+    with patch.object(sys, "argv", ["atlas", "--version"]), patch.object(
+        main, "_attach_windows_console", side_effect=record_attach
+    ), patch.object(main, "parse_args", side_effect=record_parse):
+        with pytest.raises(SystemExit) as exc_info:
+            main.main()
+
+    assert exc_info.value.code == 0
+    assert events == ["attach", "parse"]
+
+
+def test_main_skips_console_attach_for_gui_launch() -> None:
+    """Ensure GUI launch without CLI flags skips attaching parent console."""
+    with patch.object(sys, "argv", ["atlas"]), patch.object(
+        main, "_attach_windows_console"
+    ) as mock_attach, patch("atlas.gui.run_gui", return_value=0):
+        with pytest.raises(SystemExit) as exc_info:
+            main.main()
+
+    assert exc_info.value.code == 0
+    mock_attach.assert_not_called()
+
+
+def test_rebind_root_log_streams_updates_none_stream() -> None:
+    """Ensure root StreamHandlers with None bind to active stderr."""
+    import io
+    import logging
+
+    root = logging.getLogger()
+    stale_handler = logging.StreamHandler(None)
+    stale_handler.stream = None
+    buf = io.StringIO()
+    root.addHandler(stale_handler)
+    try:
+        with patch.object(sys, "stderr", buf):
+            main._rebind_root_log_streams()
+            assert stale_handler.stream is buf
+    finally:
+        root.removeHandler(stale_handler)

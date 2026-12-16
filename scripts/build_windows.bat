@@ -97,10 +97,6 @@ if not errorlevel 1 (
     set "ISCC_CMD=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ) else if exist "C:\Program Files\Inno Setup 6\ISCC.exe" (
     set "ISCC_CMD=C:\Program Files\Inno Setup 6\ISCC.exe"
-) else if exist "C:\Program Files (x86)\Inno Setup 5\ISCC.exe" (
-    set "ISCC_CMD=C:\Program Files (x86)\Inno Setup 5\ISCC.exe"
-) else if exist "C:\Program Files\Inno Setup 5\ISCC.exe" (
-    set "ISCC_CMD=C:\Program Files\Inno Setup 5\ISCC.exe"
 )
 
 if not "%ISCC_CMD%"=="" (
@@ -116,7 +112,7 @@ if not "%ISCC_CMD%"=="" (
 ) else (
     echo.
     echo NOTE: Inno Setup compiler ISCC.exe was not found.
-    echo       To build the setup installer .exe, install Inno Setup 5 or 6,
+    echo       To build the setup installer .exe, install Inno Setup 6.3+,
     echo       or open installer\Atlas.iss in the Inno Setup IDE and click Compile.
 )
 

@@ -164,3 +164,64 @@ def test_native_os_lock_skipped_gracefully(
         names = {info.filename.split("/")[-1] for info in zf.infolist()}
         assert "healthy.txt" in names
         assert "active.lock" not in names
+
+
+def test_first_read_locked_non_blacklisted_file_leaves_no_zero_byte_entry(
+    locked_env: Tuple[Path, Path],
+) -> None:
+    """First-read OSError must not add 0-byte members to the ZIP archive."""
+    source_dir, _ = locked_env
+    healthy = source_dir / "healthy.txt"
+    healthy.write_text("healthy content", encoding="utf-8")
+    locked_db = source_dir / "cookies.sqlite"
+    locked_db.write_text("locked sqlite payload", encoding="utf-8")
+
+    if platform.system() == "Windows":
+        import msvcrt
+
+        with locked_db.open("r+b") as handle:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                zip_path = archive.compress(
+                    [source_dir], zip_name="win_read_lock.zip"
+                )
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import io
+
+        real_io_open = io.open
+
+        class UnreadableStream:
+            def __init__(self, wrapped):
+                self._wrapped = wrapped
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self._wrapped.close()
+
+            def read(self, size=-1):
+                raise PermissionError(13, "Permission denied on read")
+
+            def __getattr__(self, name):
+                return getattr(self._wrapped, name)
+
+        def fail_first_read_open(file, *args, **kwargs):
+            stream = real_io_open(file, *args, **kwargs)
+            if Path(str(file)).name == "cookies.sqlite":
+                return UnreadableStream(stream)
+            return stream
+
+        with patch("io.open", side_effect=fail_first_read_open):
+            zip_path = archive.compress(
+                [source_dir], zip_name="posix_read_lock.zip"
+            )
+
+    assert zip_path is not None
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        assert zf.testzip() is None
+        names = [info.filename.split("/")[-1] for info in zf.infolist()]
+        assert names == ["healthy.txt"]

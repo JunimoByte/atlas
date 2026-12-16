@@ -408,6 +408,46 @@ def test_reject_while_cancelling_keeps_dialog_open(window: Window) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "state",
+    [
+        ControllerState.SUCCESS,
+        ControllerState.EMPTY,
+        ControllerState.BLOCKED,
+        ControllerState.FAILED,
+    ],
+)
+def test_reject_cleans_up_controller_in_terminal_states(
+    window: Window, state: ControllerState
+) -> None:
+    """Escape in post-worker states must clean up or defer before closing."""
+    window.controller.state = state
+
+    with patch.object(
+        window.controller, "cleanup", return_value=False
+    ) as mock_cleanup, patch.object(
+        QtWidgets.QDialog, "reject"
+    ) as mock_reject:
+        window.reject()
+
+    mock_cleanup.assert_called_once()
+    mock_reject.assert_not_called()
+    assert (
+        "Waiting for the backup to stop"
+        in window.interface.time_elapsed.text()
+    )
+
+    with patch.object(
+        window.controller, "cleanup", return_value=True
+    ) as mock_cleanup, patch.object(
+        QtWidgets.QDialog, "reject"
+    ) as mock_reject:
+        window.reject()
+
+    mock_cleanup.assert_called_once()
+    mock_reject.assert_called_once()
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

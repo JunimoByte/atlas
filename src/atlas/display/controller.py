@@ -11,7 +11,7 @@ Separates execution logic from the UI.
 import logging
 import time
 from enum import Enum, auto
-from typing import Optional
+from typing import Any, Optional
 
 from atlas.backup import worker as Backup  # noqa: N812
 from atlas.compatibility.qt import QtCore
@@ -244,31 +244,57 @@ class Controller(QtCore.QObject):
         self._worker_thread.start()
         LOGGER.info("Worker thread deployed")
 
+    def _detach_stopped_worker(
+        self, worker: Optional[Any], worker_thread: Optional[Any]
+    ) -> None:
+        """Disconnect finished signal, schedule deletion, and clear refs."""
+        if worker_thread is not None:
+            try:
+                worker_thread.finished.disconnect(self._handle_thread_finished)
+            except (RuntimeError, TypeError, AttributeError):
+                pass
+            try:
+                worker_thread.deleteLater()
+            except (RuntimeError, AttributeError):
+                pass
+        if worker is not None:
+            try:
+                worker.deleteLater()
+            except (RuntimeError, AttributeError):
+                pass
+        self.worker = None
+        self._worker_thread = None
+
     def _request_worker_shutdown(self, wait: bool = False) -> bool:
         """Issue termination commands to active worker context safely."""
         if not self.worker and not self._worker_thread:
             return True
 
-        if self.worker:
+        worker = self.worker
+        worker_thread = self._worker_thread
+
+        if worker:
             try:
-                self.worker.cancel()
+                worker.cancel()
             except Exception as e:
                 LOGGER.warning("Worker cancel failed: %s", e)
 
-        if self._worker_thread and self._worker_thread.isRunning():
+        if worker_thread and worker_thread.isRunning():
             try:
-                self._worker_thread.requestInterruption()
+                worker_thread.requestInterruption()
             except AttributeError:
                 # Older Qt bindings may not expose interruption requests.
                 pass
-            self._worker_thread.quit()
-            if wait:
-                if not self._worker_thread.wait(THREAD_WAIT_TIMEOUT_MS):
-                    LOGGER.warning(
-                        "Worker thread did not stop within %d ms.",
-                        THREAD_WAIT_TIMEOUT_MS,
-                    )
-                    return False
+            worker_thread.quit()
+            if wait and not worker_thread.wait(THREAD_WAIT_TIMEOUT_MS):
+                LOGGER.warning(
+                    "Worker thread did not stop within %d ms.",
+                    THREAD_WAIT_TIMEOUT_MS,
+                )
+                return False
+
+        if wait:
+            self._detach_stopped_worker(worker, worker_thread)
         return True
 
     def _quit_worker_thread(self) -> None:
@@ -309,11 +335,18 @@ class Controller(QtCore.QObject):
 
         LOGGER.error("Worker reported failure: %s", message)
         self._stop_elapsed_timer()
-        self.signals.worker_error.emit(message)
         self._quit_worker_thread()
+        self.signals.worker_error.emit(message)
 
     def _handle_thread_finished(self) -> None:
         """Evaluate final thread lifetime and fire bound states to the FSM."""
+        sender = self.sender()
+        if sender is not None and sender is not self._worker_thread:
+            LOGGER.debug(
+                "Ignoring stale finished signal from previous worker thread"
+            )
+            return
+
         self.worker = None
         self._worker_thread = None
 
@@ -354,8 +387,8 @@ class Controller(QtCore.QObject):
             return
 
         self._stop_elapsed_timer()
-        self.signals.disk_space_error.emit(required, available)
         self._quit_worker_thread()
+        self.signals.disk_space_error.emit(required, available)
 
     def _handle_no_browsers(self) -> None:
         """Handle no browsers found, valid no-op, not a crash."""
@@ -363,8 +396,8 @@ class Controller(QtCore.QObject):
             return
 
         self._stop_elapsed_timer()
-        self.signals.no_browsers_found.emit()
         self._quit_worker_thread()
+        self.signals.no_browsers_found.emit()
 
     # =========================================================================
     # ELAPSED TIMER

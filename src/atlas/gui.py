@@ -61,4 +61,6 @@ def run_gui(args: argparse.Namespace = None) -> int:
 
     win.show()
     LOGGER.info("Atlas GUI has successfully started.")
-    return app.exec()
+    exit_code = app.exec()
+    win.controller.cleanup()
+    return exit_code

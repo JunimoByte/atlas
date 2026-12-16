@@ -383,6 +383,21 @@ class Window(QtWidgets.QDialog):
     # DIALOGUE & EVENTS
     # =========================================================================
 
+    def _prepare_for_close(self) -> bool:
+        """Stop animations and wait for controller cleanup before closing."""
+        if getattr(self, "_progress_anim", None) is not None:
+            self._progress_anim.stop()
+        if not self.controller.cleanup():
+            # A QThread may still be inside a blocking filesystem call even
+            # after cancellation was requested. Keeping the dialog alive is
+            # safer than destroying Qt objects while that thread is running.
+            self.interface.time_elapsed.setText(
+                "Waiting for the backup to stop before Atlas can close..."
+            )
+            LOGGER.warning("Window close deferred until worker stops")
+            return False
+        return True
+
     def reject(self) -> None:
         """Handle Escape key or native dialog reject gracefully."""
         if self.controller.state == ControllerState.RUNNING:
@@ -396,6 +411,9 @@ class Window(QtWidgets.QDialog):
             self.interface.time_elapsed.setText(
                 "Waiting for the backup to stop before Atlas can close..."
             )
+            return
+
+        if not self._prepare_for_close():
             return
 
         super().reject()
@@ -422,16 +440,7 @@ class Window(QtWidgets.QDialog):
                 pass
             self._handle_cancel_button()
 
-        if getattr(self, "_progress_anim", None) is not None:
-            self._progress_anim.stop()
-        if not self.controller.cleanup():
-            # A QThread may still be inside a blocking filesystem call even
-            # after cancellation was requested. Keeping the dialog alive is
-            # safer than destroying Qt objects while that thread is running.
-            self.interface.time_elapsed.setText(
-                "Waiting for the backup to stop before Atlas can close..."
-            )
-            LOGGER.warning("Window close deferred until worker stops")
+        if not self._prepare_for_close():
             event.ignore()
             return
         LOGGER.debug("Event accepted")

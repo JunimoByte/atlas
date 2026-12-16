@@ -171,38 +171,55 @@ def _resolve_output_zip_path(zip_name: str) -> Path:
     return zip_path
 
 
+def _read_source_chunk(
+    read: Callable[[int], bytes],
+    file_path: Path,
+    bytes_written: int,
+) -> Optional[bytes]:
+    """Read a source chunk, raising on disk-full or mid-stream I/O errors."""
+    try:
+        return read(CHUNK_SIZE)
+    except OSError as error:
+        if is_disk_full(error):
+            LOGGER.error("Disk full during backup: %s", error)
+            raise
+        if bytes_written > 0:
+            LOGGER.error(
+                "I/O error mid-stream reading %s: %s",
+                file_path,
+                error,
+            )
+            raise
+        LOGGER.warning(
+            "Skipped reading (file in use): %s - %s",
+            file_path,
+            error,
+        )
+        return None
+
+
 def _stream_file_to_zip_entry(
     src_file: BinaryIO,
     dest_file: BinaryIO,
     file_path: Path,
     cancel_callback: Optional[Callable[[], bool]] = None,
     chunk_callback: Optional[Callable[[int], None]] = None,
+    initial_chunk: Optional[bytes] = None,
 ) -> bool:
     """Stream chunks from source file to ZIP entry."""
     bytes_written = 0
     read = src_file.read
+    pending_chunk = initial_chunk
     while True:
         if cancel_callback and cancel_callback():
             return False
-        try:
-            chunk = read(CHUNK_SIZE)
-        except OSError as error:
-            if is_disk_full(error):
-                LOGGER.error("Disk full during backup: %s", error)
-                raise
-            if bytes_written > 0:
-                LOGGER.error(
-                    "I/O error mid-stream reading %s: %s",
-                    file_path,
-                    error,
-                )
-                raise
-            LOGGER.warning(
-                "Skipped reading (file in use): %s - %s",
-                file_path,
-                error,
-            )
-            return False
+        if pending_chunk is not None:
+            chunk = pending_chunk
+            pending_chunk = None
+        else:
+            chunk = _read_source_chunk(read, file_path, bytes_written)
+            if chunk is None:
+                return False
 
         if not chunk:
             break
@@ -280,6 +297,9 @@ def _write_file_to_zip(
     if not _is_regular_source_file(file_path):
         return False
 
+    if cancel_callback and cancel_callback():
+        return False
+
     try:
         src_file = file_path.open("rb")
     except OSError as error:
@@ -292,13 +312,29 @@ def _write_file_to_zip(
 
     try:
         with src_file:
-            with zip_file.open(zip_info, "w") as dest_file:
+            # Read the first chunk before creating the ZIP entry so locked
+            # files never leave behind a committed 0-byte archive member.
+            first_chunk = _read_source_chunk(src_file.read, file_path, 0)
+            if first_chunk is None:
+                return False
+
+            if cancel_callback and cancel_callback():
+                return False
+
+            use_zip64 = zip_info.file_size * 1.05 > zipfile.ZIP64_LIMIT
+            open_ctx = (
+                zip_file.open(zip_info, "w", force_zip64=True)
+                if use_zip64
+                else zip_file.open(zip_info, "w")
+            )
+            with open_ctx as dest_file:
                 return _stream_file_to_zip_entry(
                     src_file,
                     dest_file,
                     file_path,
                     cancel_callback,
                     chunk_callback,
+                    initial_chunk=first_chunk,
                 )
     except OSError as error:
         if is_disk_full(error):
@@ -470,6 +506,10 @@ def write_zip(  # noqa: C901
                 "Zip creation produced an empty or missing archive"
             )
 
+        if cancel_callback and cancel_callback():
+            LOGGER.info("Compression cancelled before finalizing archive.")
+            return
+
         os.replace(temp_zip_path, zip_path)
         archive_created = True
         LOGGER.info("Zip archive created: {}".format(zip_path))
@@ -559,7 +599,6 @@ def compress(  # noqa: C901
 
         if cancel_callback and cancel_callback():
             LOGGER.info("Compression cancelled during writing.")
-            safe_unlink(zip_path)
             return None
 
         return zip_path
@@ -568,13 +607,11 @@ def compress(  # noqa: C901
         # Re-raise so the pipeline can gracefully skip this archive
         raise
     except OSError as error:
-        safe_unlink(zip_path)
         if is_disk_full(error):
             raise
         LOGGER.error("Failed to create zip archive: {}".format(error))
         return None
     except Exception as error:
-        safe_unlink(zip_path)
         LOGGER.error("Failed to create zip archive: {}".format(error))
         return None
 

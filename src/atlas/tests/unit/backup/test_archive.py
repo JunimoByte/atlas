@@ -696,6 +696,70 @@ def test_write_zip_skips_special_file_swapped_after_scan(
         assert names == ["good.txt"]
 
 
+def test_compress_preserves_existing_archive_on_error_or_cancel(
+    tmp_path: Path,
+    temp_output_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Failing or cancelled re-runs must not delete pre-existing archives."""
+    source = tmp_path / "source"
+    source.mkdir()
+    create_files(source, ["file1.txt"])
+
+    existing_zip = temp_output_dir / "Browser.zip"
+    existing_zip.write_bytes(b"existing-backup-bytes")
+
+    def fatal_write(*args: object) -> bool:
+        raise OSError("simulated disk error")
+
+    monkeypatch.setattr(archive, "_write_file_to_zip", fatal_write)
+    assert archive.compress([source], zip_name="Browser.zip") is None
+    assert existing_zip.read_bytes() == b"existing-backup-bytes"
+
+    def cancelled_write(
+        zip_file: zipfile.ZipFile,
+        file_path: Path,
+        zip_info: zipfile.ZipInfo,
+        cancel_callback=None,
+    ) -> bool:
+        return False
+
+    monkeypatch.setattr(archive, "_write_file_to_zip", cancelled_write)
+    assert (
+        archive.compress(
+            [source], zip_name="Browser.zip", cancel_callback=lambda: True
+        )
+        is None
+    )
+    assert existing_zip.read_bytes() == b"existing-backup-bytes"
+
+
+def test_write_file_to_zip_forces_zip64_above_2gb_threshold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Files with file_size > 2 GiB must open ZIP members with force_zip64."""
+    src = tmp_path / "huge_stub.bin"
+    src.write_bytes(b"small-test-payload")
+
+    zi = zipfile.ZipInfo("huge_stub.bin")
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.file_size = 3 * 1024**3  # > zipfile.ZIP64_LIMIT (2 GiB - 1)
+
+    zip_path = tmp_path / "zip64.zip"
+    captured_force_zip64 = []
+    with zipfile.ZipFile(zip_path, "w", allowZip64=True) as zf:
+        real_open = zf.open
+
+        def spy_open(name, mode="r", pwd=None, *, force_zip64=False):
+            captured_force_zip64.append(force_zip64)
+            return real_open(name, mode, pwd=pwd, force_zip64=force_zip64)
+
+        monkeypatch.setattr(zf, "open", spy_open)
+        assert archive._write_file_to_zip(zf, src, zi) is True
+
+    assert captured_force_zip64 == [True]
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

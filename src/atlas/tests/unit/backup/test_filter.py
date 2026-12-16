@@ -145,6 +145,40 @@ def test_scan_files_continues_when_cancel_is_false(tmp_path: Path) -> None:
     assert len(results) >= 1
 
 
+def test_parse_blacklist_config_rejects_empty_or_invalid() -> None:
+    """Verify missing or malformed blacklist structures fail loudly."""
+    with pytest.raises(ValueError, match="missing, unreadable, or empty"):
+        backup_filter._parse_blacklist_config({})
+
+    with pytest.raises(KeyError):
+        backup_filter._parse_blacklist_config({"SKIP_FOLDERS": ["Cache"]})
+
+    with pytest.raises(AttributeError):
+        backup_filter._parse_blacklist_config(
+            {
+                "SKIP_FOLDERS": [123],
+                "SKIP_FILE_EXTENSION": [],
+                "SKIP_FILE_WITH_EXTENSION": {},
+            }
+        )
+
+
+def test_filter_import_fails_on_empty_blacklist_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify missing/corrupt blacklist.json triggers RuntimeError on load."""
+    import importlib.util
+
+    monkeypatch.setattr("atlas.lib.read.load_json", lambda *_a, **_kw: {})
+    spec = importlib.util.spec_from_file_location(
+        "_test_filter_isolated", Path(backup_filter.__file__)
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    with pytest.raises(RuntimeError, match="blacklist configuration"):
+        spec.loader.exec_module(mod)
+
+
 # =============================================================================
 # TEST EXECUTION
 # =============================================================================

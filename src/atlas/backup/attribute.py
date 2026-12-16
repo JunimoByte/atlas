@@ -62,7 +62,7 @@ def safe_zipinfo_date(
             dt.minute,
             dt.second,
         )
-    except OSError as error:
+    except (OSError, ValueError, OverflowError) as error:
         LOGGER.debug(
             "Failed to get file date for {}: {}".format(file_path, error)
         )
@@ -94,6 +94,7 @@ def create_zip_info(
     try:
         # Use lstat(), never stat(), so symlinks are never dereferenced.
         st = stat_result if stat_result is not None else file_path.lstat()
+        zi.file_size = st.st_size
         zi.date_time = safe_zipinfo_date(file_path, st.st_mtime)
         zi.external_attr = set_file_permissions(st.st_mode)
     except OSError as error:

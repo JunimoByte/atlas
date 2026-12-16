@@ -11,22 +11,31 @@ Handles initialization, configuration verification, UI setup, and execution.
 import logging
 import sys
 
-from atlas.args import is_cli_mode, parse_args
+from atlas.args import is_cli_mode, parse_args, wants_console_output
 
 # =============================================================================
 # LOGGING
 # =============================================================================
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
+_LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 
 LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
 # FUNCTIONS
 # =============================================================================
+
+
+def _rebind_root_log_streams() -> None:
+    """Ensure root StreamHandlers do not keep a stale ``None`` stream."""
+    if sys.stderr is None or not hasattr(sys.stderr, "write"):
+        return
+    for handler in logging.getLogger().handlers:
+        if (
+            isinstance(handler, logging.StreamHandler)
+            and handler.stream is None
+        ):
+            handler.setStream(sys.stderr)
 
 
 def _attach_windows_console() -> None:
@@ -45,8 +54,18 @@ def _attach_windows_console() -> None:
                 sys.stderr = open(
                     "CONOUT$", "w", encoding="utf-8", errors="replace"
                 )
+            _rebind_root_log_streams()
     except Exception:
         pass
+
+
+def _prepare_console_and_logging(force_console: bool = False) -> None:
+    """Attach Windows parent console when needed and initialize logging."""
+    if force_console or wants_console_output():
+        _attach_windows_console()
+    _rebind_root_log_streams()
+    if sys.stderr is not None and hasattr(sys.stderr, "write"):
+        logging.basicConfig(level=logging.INFO, format=_LOG_FORMAT)
 
 
 def main() -> None:
@@ -54,13 +73,15 @@ def main() -> None:
 
     Routes execution to either the CLI or GUI based on parsed arguments.
     """
+    _prepare_console_and_logging()
+
     args = parse_args()
 
     if getattr(args, "quiet", False) or getattr(args, "json", False):
         logging.getLogger().setLevel(logging.ERROR)
 
     if is_cli_mode(args):
-        _attach_windows_console()
+        _prepare_console_and_logging(force_console=True)
         from atlas.cli import run_cli
 
         sys.exit(run_cli(args))

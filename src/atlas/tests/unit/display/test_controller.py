@@ -360,5 +360,42 @@ def test_reset_noop_when_not_failed(ctrl: Controller) -> None:
     assert ctrl.state == ControllerState.RUNNING
 
 
+def test_handle_thread_finished_ignores_stale_sender(
+    ctrl: Controller,
+) -> None:
+    """Queued finished signals from an older QThread must be ignored."""
+    old_thread = MagicMock()
+    new_thread = MagicMock()
+    ctrl.state = ControllerState.RUNNING
+    ctrl.worker = MagicMock()
+    ctrl._worker_thread = new_thread
+
+    with patch.object(ctrl, "sender", return_value=old_thread):
+        ctrl._handle_thread_finished()
+
+    assert ctrl.state == ControllerState.RUNNING
+    assert ctrl._worker_thread is new_thread
+    assert ctrl.worker is not None
+
+
+def test_wait_shutdown_disconnects_finished_and_clears_worker(
+    ctrl: Controller,
+) -> None:
+    """Synchronous shutdown detaches finished signal and clears references."""
+    worker = MagicMock()
+    thread = MagicMock()
+    thread.isRunning.return_value = True
+    thread.wait.return_value = True
+    ctrl.worker = worker
+    ctrl._worker_thread = thread
+
+    assert ctrl._request_worker_shutdown(wait=True) is True
+    thread.finished.disconnect.assert_called_once_with(
+        ctrl._handle_thread_finished
+    )
+    assert ctrl.worker is None
+    assert ctrl._worker_thread is None
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
