@@ -24,40 +24,7 @@ _build_pkg() {
             echo "Project metadata file not found: $pyproject" >&2
             return 1
         fi
-
-        # 1. Try python parsing if available
-        if command -v python >/dev/null 2>&1; then
-            local py_ver
-            py_ver="$(python -c '
-import re, sys
-with open(sys.argv[1], encoding="utf-8") as f:
-    m = re.search(r"^[ \t]*version[ \t]*=[ \t]*\"([^\"]+)\"", f.read(), re.M)
-    if m: print(m.group(1))
-' "$pyproject" 2>/dev/null || true)"
-            if [[ -n "$py_ver" ]]; then
-                printf '%s\n' "$py_ver"
-                return 0
-            fi
-        fi
-
-        # 2. Shell regex fallback compatible with both bash ($BASH_REMATCH) and zsh ($match)
-        local line
-        local version_pattern='^[[:space:]]*version[[:space:]]*=[[:space:]]*"([^"]+)"'
-        while IFS= read -r line || [[ -n "$line" ]]; do
-            line="${line%$'\r'}"
-            if [[ $line =~ $version_pattern ]]; then
-                if [[ -n "${BASH_REMATCH[1]:-}" ]]; then
-                    printf '%s\n' "${BASH_REMATCH[1]}"
-                    return 0
-                elif [[ -n "${match[1]:-}" ]]; then
-                    printf '%s\n' "${match[1]}"
-                    return 0
-                fi
-            fi
-        done < "$pyproject"
-
-        echo "Could not read a project version from: $pyproject" >&2
-        return 1
+        python -c "import sys, tomllib; print(tomllib.load(open(sys.argv[1], 'rb'))['project']['version'])" "$pyproject"
     }
 
     for command in python install cp find sed grep; do

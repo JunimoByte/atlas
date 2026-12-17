@@ -10,7 +10,9 @@ asset loading.
 
 import logging
 import os
+import site
 import sys
+from pathlib import Path
 from typing import Optional
 
 from atlas.compatibility.qt import (
@@ -124,7 +126,17 @@ class ImageManager:
     """Handles paths and application assets cleanly."""
 
     @staticmethod
-    def resource_path(filename: str) -> Optional[str]:
+    def _installed_assets_path() -> Optional[str]:
+        """Find wheel-installed assets under ``share/atlas/assets``."""
+        module_path = Path(os.path.abspath(__file__))
+        for parent in module_path.parents:
+            assets_dir = parent / "share" / "atlas" / "assets"
+            if assets_dir.is_dir():
+                return str(assets_dir)
+        return None
+
+    @classmethod
+    def resource_path(cls, filename: str) -> Optional[str]:
         """Resolve asset path across dev and PyInstaller runs safely."""
         try:
             if getattr(sys, "frozen", False):
@@ -141,12 +153,17 @@ class ImageManager:
                 candidates = [
                     os.path.join(project_root, "assets"),
                     os.path.join(project_root, "src", "atlas", "assets"),
+                    cls._installed_assets_path(),
                     os.path.join(sys.prefix, "assets"),
                     os.path.join(sys.prefix, "share", "atlas", "assets"),
+                    os.path.join(
+                        site.getuserbase(), "share", "atlas", "assets"
+                    ),
+                    "/app/share/atlas/assets",
                     "/app/assets",
                 ]
                 base_path = next(
-                    (c for c in candidates if os.path.isdir(c)),
+                    (c for c in candidates if c and os.path.isdir(c)),
                     candidates[0],
                 )
 

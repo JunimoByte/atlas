@@ -8,18 +8,7 @@ import site
 import subprocess
 import sys
 import sysconfig
-from typing import Any, Callable, Dict, List, Optional, Tuple
-
-_QT6_PLUGIN_SUBDIRS = (
-    "Qt6/plugins/styles",
-    "Qt6/plugins/platformthemes",
-    "Qt6/plugins/platforms",
-    "Qt6/plugins/iconengines",
-    "Qt6/plugins/imageformats",
-    "Qt6/plugins/wayland-decoration-client",
-    "Qt6/plugins/xcbglintegrations",
-    "Qt6/plugins/wayland-graphics-integration-client",
-)
+from typing import Any, Dict, List, Optional, Tuple
 
 _UNUSED_QT_MODULES = (
     "QtWebEngineWidgets",
@@ -220,12 +209,11 @@ def collect_bsd_extra_paths(spec_name: str) -> List[str]:
     return extra_paths
 
 
-def detect_qt_binding(spec_name: str) -> str:
-    """Verify PyQt6 is installed and return ``'PyQt6'``."""
+def verify_qt_available(spec_name: str) -> None:
+    """Verify PyQt6 is installed before bundling."""
     import PyQt6.QtCore  # noqa: F401
 
     print(f"{spec_name}: bundling PyQt6")
-    return "PyQt6"
 
 
 def collect_submodules(package_name: str) -> List[str]:
@@ -245,23 +233,14 @@ def collect_submodules(package_name: str) -> List[str]:
     return hidden
 
 
-def collect_datas(
-    _active_qt: str,
-    collect_data_files_fn: Callable[..., List[Tuple[str, str]]],
-) -> List[Tuple[str, str]]:
-    """Collect application assets, configs, and PyQt6 plugin dirs."""
-    datas: List[Tuple[str, str]] = [
+def collect_datas() -> List[Tuple[str, str]]:
+    """Collect application assets, configs, and project metadata."""
+    return [
         ("assets/icons/*", "assets/icons"),
         ("assets/images/*", "assets/images"),
         ("configs/*", "configs"),
         ("pyproject.toml", "."),
     ]
-    for subdir in _QT6_PLUGIN_SUBDIRS:
-        try:
-            datas += collect_data_files_fn("PyQt6", subdir=subdir)
-        except Exception:
-            pass
-    return datas
 
 
 def build_excludes() -> List[str]:
@@ -271,12 +250,9 @@ def build_excludes() -> List[str]:
     ] + list(_STANDARD_LIBRARY_EXCLUDES)
 
 
-def build_analysis_config(
-    spec_name: str,
-    collect_data_files_fn: Callable[..., List[Tuple[str, str]]],
-) -> Dict[str, Any]:
+def build_analysis_config(spec_name: str) -> Dict[str, Any]:
     """Assemble shared Analysis parameters for Atlas PyInstaller specs."""
-    active_qt = detect_qt_binding(spec_name)
+    verify_qt_available(spec_name)
     hiddenimports: List[str] = []
     for package_name in (
         "atlas.backup",
@@ -290,7 +266,7 @@ def build_analysis_config(
     return {
         "pathex": ["src"] + collect_bsd_extra_paths(spec_name),
         "binaries": find_libpython(spec_name),
-        "datas": collect_datas(active_qt, collect_data_files_fn),
+        "datas": collect_datas(),
         "hiddenimports": hiddenimports,
         "excludes": build_excludes(),
     }

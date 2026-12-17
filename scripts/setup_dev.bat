@@ -67,38 +67,13 @@ if errorlevel 1 (
 )
 
 REM ---------------------------------------------------------------------------
-REM 4. Install dev tools and editable package
+REM 4. Install package, PyQt6, dev tools, and PyInstaller
 REM ---------------------------------------------------------------------------
-echo Installing dev tools...
-python -m pip install --quiet -e "%PROJECT_ROOT%[dev]"
+echo Installing dev and packaging dependencies...
+python -m pip install --quiet -e "%PROJECT_ROOT%[dev,gui]"
 if errorlevel 1 (
-    echo ERROR: Failed to install package and dev dependencies.
+    echo ERROR: Failed to install package and dependencies.
     exit /b 1
-)
-
-REM ---------------------------------------------------------------------------
-REM 5. Ensure PyQt6 is installed
-REM ---------------------------------------------------------------------------
-python -c "import PyQt6.QtCore" >nul 2>&1
-if errorlevel 1 (
-    echo Installing PyQt6...
-    python -m pip install --quiet "PyQt6>=6.8"
-    if errorlevel 1 (
-        echo ERROR: Failed to install PyQt6. Make sure Python 3.12+ is active.
-        exit /b 1
-    )
-) else (
-    echo PyQt6 already installed.
-)
-
-REM ---------------------------------------------------------------------------
-REM 6. Install PyInstaller for building portable executables
-REM ---------------------------------------------------------------------------
-echo Installing PyInstaller...
-python -m pip install --quiet "pyinstaller>=6.0"
-if errorlevel 1 (
-    echo WARNING: PyInstaller installation failed.
-    echo You can install it manually: pip install pyinstaller
 )
 
 REM ---------------------------------------------------------------------------

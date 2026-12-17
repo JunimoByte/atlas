@@ -9,6 +9,7 @@ Unit tests for the themes module.
 
 import os
 import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -291,6 +292,31 @@ def test_resource_path_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert path.startswith(fake_meipass)
     assert path.endswith("file.txt")
+
+
+def test_resource_path_uses_installed_share_assets_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify installed wheel layout under share/atlas/assets resolves."""
+    fake_mod = tmp_path / "lib" / "python3" / "atlas" / "lib" / "themes.py"
+    fake_mod.parent.mkdir(parents=True)
+    fake_mod.write_text("# stub", encoding="utf-8")
+    assets_dir = tmp_path / "share" / "atlas" / "assets" / "icons"
+    assets_dir.mkdir(parents=True)
+
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(themes, "__file__", str(fake_mod))
+    monkeypatch.setattr(
+        themes.os.path,
+        "isdir",
+        lambda p: (
+            os.path.normpath(str(p))
+            == os.path.normpath(str(assets_dir.parent))
+        ),
+    )
+
+    resolved = themes.ImageManager.resource_path("icons/Icon.svg")
+    assert resolved == str(assets_dir / "Icon.svg")
 
 
 def test_resource_path_installed_prefix_fallback(

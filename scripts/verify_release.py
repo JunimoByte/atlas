@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -199,6 +200,70 @@ def check_packaging_metadata(version: str) -> Tuple[bool, str]:
     return True, "MSIX and Flatpak metadata match release version"
 
 
+def _rewrite_preserved_text(
+    path: Path, pattern: str, replacement: str, flags: int = 0
+) -> None:
+    """Update one regex match in ``path`` while preserving line endings."""
+    raw = path.read_bytes()
+    newline = "\r\n" if b"\r\n" in raw else "\n"
+    text = raw.decode("utf-8").replace("\r\n", "\n")
+    updated, count = re.subn(pattern, replacement, text, count=1, flags=flags)
+    if count != 1:
+        raise ValueError(f"Expected 1 version pattern match in {path.name}")
+    path.write_bytes(updated.replace("\n", newline).encode("utf-8"))
+
+
+def bump_version(
+    new_version: str,
+    release_date: Optional[str] = None,
+    root: Path = ROOT,
+) -> List[Path]:
+    """Synchronize ``new_version`` across pyproject.toml and installers."""
+    if not SEMVER.match(new_version):
+        raise ValueError(f"Invalid version format: '{new_version}'")
+    four_part = _to_four_part_version(new_version)
+    if four_part is None:
+        raise ValueError(
+            f"Version '{new_version}' cannot map to 4-part MSIX format"
+        )
+
+    rel_date = release_date or date.today().isoformat()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", rel_date):
+        raise ValueError(
+            f"Invalid release date (expected YYYY-MM-DD): {rel_date}"
+        )
+
+    toml_path = root / "pyproject.toml"
+    _rewrite_preserved_text(
+        toml_path,
+        r'^(\s*version\s*=\s*")([^"]+)(")',
+        rf"\g<1>{new_version}\3",
+        flags=re.MULTILINE,
+    )
+
+    msix_path = root / "installer" / "msix" / "AppxManifest.xml"
+    _rewrite_preserved_text(
+        msix_path,
+        r'(<Identity\b[^>]*?\bVersion=")([^"]+)(")',
+        rf"\g<1>{four_part}\3",
+        flags=re.DOTALL,
+    )
+
+    meta_path = (
+        root
+        / "installer"
+        / "flatpak"
+        / "io.github.junimobyte.Atlas.metainfo.xml"
+    )
+    _rewrite_preserved_text(
+        meta_path,
+        r'<release\s+version="[^"]+"\s+date="[^"]+"\s*/?>',
+        f'<release version="{new_version}" date="{rel_date}" />',
+    )
+
+    return [toml_path, msix_path, meta_path]
+
+
 def check_linter(tool: str) -> Tuple[bool, str]:
     """Execute a linter module gently, skipping if not installed."""
     cmd = (
@@ -276,7 +341,29 @@ def main() -> int:
         action="store_true",
         help="Skip running ruff and flake8 linters",
     )
+    parser.add_argument(
+        "--bump",
+        metavar="VERSION",
+        help="Bump version across pyproject.toml, MSIX, and Flatpak metainfo",
+    )
+    parser.add_argument(
+        "--date",
+        metavar="YYYY-MM-DD",
+        default=None,
+        help="Release date to write into metainfo.xml when using --bump",
+    )
     args = parser.parse_args()
+
+    if args.bump:
+        try:
+            updated = bump_version(args.bump, release_date=args.date)
+        except ValueError as exc:
+            print(_style(f"\n[FAIL] {exc}", RED))
+            return 1
+        args.allow_dirty = True
+        print(_style(f"\nBumped Atlas to v{args.bump}:", BOLD))
+        for path in updated:
+            print(f"  - {path.relative_to(ROOT)}")
 
     title = "\n=== Atlas Pre-Flight Release Verification ==="
     print(_style(title, BOLD))

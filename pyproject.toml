@@ -59,6 +59,13 @@ where = ["src"]
     "configs/browsers.json",
     "configs/types.json",
 ]
+"share/atlas/assets/icons" = [
+    "assets/icons/Icon.ico",
+    "assets/icons/Icon.svg",
+]
+"share/atlas/assets/images" = [
+    "assets/images/Backdrop.png",
+]
 
 [tool.ruff]
 target-version = "py312"

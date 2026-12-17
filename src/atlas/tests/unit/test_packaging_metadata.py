@@ -111,13 +111,10 @@ def test_bsd_has_no_pypi_qt_runtime_requirement() -> None:
         assert active == set()
 
 
-def _load_pyinstaller_common():
-    """Import scripts/pyinstaller_common.py without modifying sys.path."""
-    repo_root = PYPROJECT_PATH.parent
-    module_path = repo_root / "scripts" / "pyinstaller_common.py"
-    spec = importlib.util.spec_from_file_location(
-        "pyinstaller_common", module_path
-    )
+def _load_script_module(name: str, filename: str):
+    """Import a module from scripts/ without modifying sys.path."""
+    module_path = PYPROJECT_PATH.parent / "scripts" / filename
+    spec = importlib.util.spec_from_file_location(name, module_path)
     module = importlib.util.module_from_spec(spec)
     assert spec is not None and spec.loader is not None
     spec.loader.exec_module(module)
@@ -130,20 +127,59 @@ def test_pyinstaller_specs_parse_and_build_config() -> None:
     source = (repo_root / "main.spec").read_text(encoding="utf-8")
     ast.parse(source, filename="main.spec")
 
-    common = _load_pyinstaller_common()
-    config = common.build_analysis_config(
-        "test.spec",
-        lambda pkg, subdir="": [(f"{pkg}/{subdir}", subdir)],
-    )
+    common = _load_script_module("pyinstaller_common", "pyinstaller_common.py")
+    config = common.build_analysis_config("test.spec")
     assert "src" in config["pathex"]
     assert ("configs/*", "configs") in config["datas"]
+    assert ("assets/icons/*", "assets/icons") in config["datas"]
     assert "socket" in config["excludes"]
     assert config["hiddenimports"]
 
 
+def test_verify_release_bump_version_updates_all_manifests(
+    tmp_path: Path,
+) -> None:
+    """Verify --bump updates pyproject.toml, MSIX, and Flatpak metainfo."""
+    vr = _load_script_module("verify_release", "verify_release.py")
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "atlas"\nversion = "1.3"\n', encoding="utf-8"
+    )
+    msix = tmp_path / "installer" / "msix" / "AppxManifest.xml"
+    msix.parent.mkdir(parents=True)
+    msix.write_text(
+        '<Package>\n  <Identity Name="Atlas" Version="1.3.0.0" />\n</Package>',
+        encoding="utf-8",
+    )
+    meta = (
+        tmp_path
+        / "installer"
+        / "flatpak"
+        / "io.github.junimobyte.Atlas.metainfo.xml"
+    )
+    meta.parent.mkdir(parents=True)
+    meta.write_text(
+        '<component>\n  <releases>\n    <release version="1.3" '
+        'date="2026-12-14" />\n  </releases>\n</component>\n',
+        encoding="utf-8",
+    )
+
+    updated = vr.bump_version(
+        "1.4.2", release_date="2027-01-15", root=tmp_path
+    )
+    assert len(updated) == 3
+    assert 'version = "1.4.2"' in (tmp_path / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    assert 'Version="1.4.2.0"' in msix.read_text(encoding="utf-8")
+    assert '<release version="1.4.2" date="2027-01-15" />' in meta.read_text(
+        encoding="utf-8"
+    )
+
+
 def test_enforce_offline_payload_blocks_network_modules() -> None:
     """Offline packaging gate must reject network modules and binaries."""
-    common = _load_pyinstaller_common()
+    common = _load_script_module("pyinstaller_common", "pyinstaller_common.py")
     clean = SimpleNamespace(
         pure=[("atlas.main", "src/atlas/main.py", "PYMODULE")],
         binaries=[("Qt6Core.dll", "Qt6Core.dll", "BINARY")],

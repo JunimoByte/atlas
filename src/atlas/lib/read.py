@@ -49,6 +49,7 @@ def _get_base_path() -> str:
         sys.prefix,
         os.path.join(sys.prefix, "share", "atlas"),
         os.path.join(site.getuserbase(), "share", "atlas"),
+        "/app/share/atlas",
         "/app",
     )
     for candidate in candidates:

@@ -23,7 +23,6 @@ from PyInstaller.building.build_main import (
     PYZ,
     Analysis,
 )
-from PyInstaller.utils.hooks import collect_data_files
 
 _spec_root = globals().get("SPECPATH") or os.getcwd()
 _scripts_dir = os.path.join(_spec_root, "scripts")
@@ -44,10 +43,7 @@ print(f"main.spec: creating {_portable_name}")
 # ANALYSIS
 # =============================================================================
 
-_config = build_analysis_config(
-    "main.spec",
-    collect_data_files,
-)
+_config = build_analysis_config("main.spec")
 
 a = Analysis(
     ['src/atlas/main.py'],
